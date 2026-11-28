@@ -1,0 +1,195 @@
+# Dataset-specific settings for src/begad_original/build_dataset.py
+# All relative paths are relative to this file's directory.
+
+[paths]
+db = "BEGAD_Raw/database.db3"
+tsv_dir = "BEGAD_Raw/exported_data"
+tsv_prefix = "King_devick_20190208_KD_"     # TSV file = prefix + RecordingName [+ " (n)"] + ".tsv"
+sounds_dir = "BEGAD_Raw/Sounds"
+participants_csv = "BEGAD_Participant/participants_20250305.csv"
+pairs_xlsx = "BEGAD_Participant/BEGAD_longitudinal_pairs.xlsx"
+cogdata_csv = "BEGAD_Participant/COGDATA_20260930.csv"
+images_dir = "BEGAD_Raw/IMAGE"
+out_dir = "BEGAD_Dataset"
+# Reference (previously processed) dataset, used only by tests/ to check chosen recordings.
+reference_dir = "/home/hoang_giaminh190596/BEGAD_Dataset/dataset/original_dataset/20250305"
+reference_pattern = "BEGAD_ETRA25_{session_id}.csv"
+
+[ids]
+# Raw recording names and subject IDs are both normalised to a key (PREFIX, int number).
+# group 1 = prefix (optional, default below), group 2 = number, group 3 = suffix.
+# The number must not be followed by a digit, '.' or '/' (date-like names: 'BEG 27.7.2018', 'BEG 1/8/2018').
+name_regex = '^(BEG[A-Za-z]*)?[\s-]*(\d+)(?![\d./])(.*)$'
+default_prefix = "BEG"
+# Keys whose prefix is not listed here are treated as junk (e.g. BEGNPH-003).
+listed_prefixes = ["BEG", "BEGCO", "BEGMCI", "BEGAT"]
+# Suffix marking a second visit (Feb 2019): never a baseline candidate.
+# Matched case-insensitively against the text after the number: 'II' preceded by space / _ / - / , and
+# not followed by a letter or digit.
+second_visit_regex = '(?:^|[\s_,\-])II(?![A-Za-z0-9])'
+# Participants file says BEGAD-xxx, raw recordings say BEGAT-xxx (verified by duration).
+[ids.prefix_alias]
+BEGAD = "BEGAT"
+
+[groups]
+# participants file / xlsx labels -> output label
+label_map = { CO = "CN", Control = "CN", CN = "CN", MCI = "MCI", AD = "AD" }
+unknown = "UNKNOWN"          # anything else (e.g. "Probable dementia (to confirm)")
+codes = { CN = 0, MCI = 1, AD = 2 }
+
+[participants]
+id_col = "participant_id"
+group_col = "group_label"
+
+[resolution]
+# Follow-up sessions may use a second-visit ('II') recording only if this is true.
+followup_allow_second_visit = false
+# Default rule for several raw recordings of one session:
+# drop second visits, drop recordings shorter than min_duration_s, then pick the latest CreationDate.
+min_duration_s = 100
+match_tolerance_ms = 2       # tolerance for TSV <-> DB duration and for the reference check
+
+# Explicit choices, validated (ID key must match the session unless key_mismatch_ok, duration >= min_duration_s
+# unless allow_short, no second visit for a baseline unless allow_second_visit) (session_id -> raw recording name, optional duration_ms to separate same-name
+# recordings). Overrides bypass the default filters. Defaults already give the right answer for
+# 230 (230_3), 302 (302-2), BEGCO-004 (",2"), BEGMCI-018 (",2"), BEGCO-013, BEGCO-028, BEGCO-029;
+# they are not listed.
+[recording_overrides]
+"BEG-272"   = { name = "272", duration_ms = 239650 }          # reference 239649 ms (not the later 179 s one)
+# BEGCO-006: the Feb 2019 recording is the baseline (confirmed by the user: follow-up BEG-106 has its own
+# recording '106', 2023-03-01). The earlier 21.6.2018 recording is logged as 'duplicate (earlier session, not used)'.
+"BEGCO-006" = { name = "BEGCO-006 11.2.2019" }
+
+# BEGMCI-005: confirmed by the user. No raw name carries the number 005; duration 243818 ms equals the reference.
+"BEGMCI-005" = { name = "BEGMCI 1.8.2018 SK", key_mismatch_ok = true }
+
+[pairs]
+# xlsx header -> internal name
+columns = { "Follow-up ID" = "followup_id", "Baseline ID" = "baseline_id", "Group at baseline" = "group_baseline", "Group at follow-up" = "group_followup", "Used in analysis" = "used_in_analysis", "Reading at both visits" = "reading_at_both_visits", "Comment" = "comment" }
+
+[cogdata]
+id_col = "PotNumero"
+tag_col = "OriginalTag"      # clinical file also records the original (baseline/older) ID here
+# Sukupuoli (sex): raw 0/1 code kept in `sex`; labels come from [sex.labels] below.
+# Lookup precedence: session id as PotNumero; cog_id_alias as PotNumero; cog_id_alias as OriginalTag.
+# session/subject id -> COGDATA id. Looked up only when the session id is not a PotNumero itself
+# (then PotNumero, then OriginalTag are tried). Values taken from the xlsx comments; in the
+# current COGDATA these follow-ups already appear as PotNumero BEG-103/120/129/149, so the
+# aliases are a fallback only.
+[cogdata.cog_id_alias]
+"BEG-103" = "BEGMCI-023"
+"BEG-120" = "BEGMCI-022"
+"BEG-129" = "BEGMCI-024"
+"BEG-149" = "BEGAD-022"
+
+# Warn (never change the value) when a score exceeds this limit; the file has e.g. copy_fig4 = 11.
+[cogdata.warn_above]
+copy_fig4 = 4
+wordlist_savings_pct = 200
+
+[cogdata.columns]
+"Ikä" = "age"
+"Sukupuoli" = "sex"
+"KielellSujuvuus" = "verbal_fluency"
+"KelellSujuvuusPoik" = "verbal_fluency_flag"
+"Nimeämisteht" = "naming"
+"NimeämistehtPoik" = "naming_flag"
+"MMSE" = "mmse"
+"MMSEpoik" = "mmse_flag"
+"Sanalistat1" = "wordlist_trial1"
+"Sanalistat2" = "wordlist_trial2"
+"Sanalistat3" = "wordlist_trial3"
+"SanalistatYht" = "wordlist_total"
+"KopiontiTKuvio1" = "copy_fig1"
+"KopiontiTKuvio2" = "copy_fig2"
+"KopiontiTKuvio3" = "copy_fig3"
+"KopiointiTKuvio4" = "copy_fig4"
+"KopiontiSumma" = "copy_total"
+"ViivästPalautus" = "wordlist_delayed_recall"
+"Säilymispros" = "wordlist_savings_pct"
+"SäilymisprosPoik" = "wordlist_savings_flag"
+"SanalTunnK" = "wordlist_recog_yes"
+"SanalTunnE" = "wordlist_recog_no"
+"SanalTunnYht" = "wordlist_recog_total"
+"Kuvio1" = "figure_recall_1"
+"Kuvio2" = "figure_recall_2"
+"Kuvio3" = "figure_recall_3"
+"Kuvio4" = "figure_recall_4"
+"Kuvio5" = "figure_recall_5"
+"Kellotaulu" = "clock_drawing"
+"CDRLuokka" = "cdr_global"
+"CDRMuisti" = "cdr_memory"
+"CDROrientaatio" = "cdr_orientation"
+"CDRArvostelukyky" = "cdr_judgment"
+"CDRYhtToiminnot" = "cdr_community"
+"CDRKotiHarrast" = "cdr_home_hobbies"
+"CDRItsestäHuo" = "cdr_personal_care"
+"CDRSOB" = "cdr_sob"
+
+[sex]
+# User decision 2026-11-28: 0 = female, 1 = male.
+labels = { "0" = "female", "1" = "male" }
+
+[tasks]
+# MediaSeq.MediaType values that are tasks: 1 = image, 10 = instruction element (3 = sound, 7 = other stream).
+media_types = [1, 10]
+expected_names = ["Instruction Element", "KD_demo_highres.png", "Instruction Element 2", "KD_1_highres.png",
+                  "KD_2_highres.png", "KD_3_highres.png", "Instruction Element", "lukeminen_harj.png",
+                  "Instruction Element", "lukeminen_1.png", "Instruction Element 2"]
+
+[gaze]
+decimal = "auto"             # "auto" | "," | "." (reference export uses comma decimals)
+# Reference (BEGAD_ETRA25) rule, verified: a sample is usable when at least one eye has Validity <= this
+# (0 = found .. 4 = not found); first/last USABLE sample of an event give the start_*/end_* columns.
+sample_valid_max = 0
+keep_unclassified = false    # reference has only Fixation and Saccade events
+max_gap_factor = 3           # events are split at raw time gaps > factor * median sample step
+# Fixation-row columns saccadic_amplitude / *_direction: "fixation_centroids" (Tobii definition, reproduces the
+# reference) | "saccade_samples" (copy from the preceding Saccade row)
+saccadic_method = "fixation_centroids"
+minor_eye_fraction = 0.05         # fixation centroids ignore an eye with < this fraction of the other eye's samples (glitch samples)
+centroid_fallback_valid_max = 1   # fixation centroids: use Validity <= this when no sample has Validity <= sample_valid_max
+task_mismatch_warn = 0.01    # report when DB task intervals disagree with TSV MediaName for more samples
+meta_columns = ["session_id", "subject_id", "visit", "group", "group_code", "age", "sex", "sex_label",
+  "verbal_fluency", "verbal_fluency_flag", "naming", "naming_flag", "mmse", "mmse_flag",
+  "wordlist_trial1", "wordlist_trial2", "wordlist_trial3", "wordlist_total",
+  "copy_fig1", "copy_fig2", "copy_fig3", "copy_fig4", "copy_total",
+  "wordlist_delayed_recall", "wordlist_savings_pct", "wordlist_savings_flag",
+  "wordlist_recog_yes", "wordlist_recog_no", "wordlist_recog_total",
+  "figure_recall_1", "figure_recall_2", "figure_recall_3", "figure_recall_4", "figure_recall_5",
+  "clock_drawing", "cdr_global", "cdr_memory", "cdr_orientation", "cdr_judgment", "cdr_community",
+  "cdr_home_hobbies", "cdr_personal_care", "cdr_sob"]
+
+[sound]
+sample_rate = 16000
+t0_field = "stream_start"    # DB field marking audio t=0: "stream_start" (MediaSeq.StreamStart, verified by key-click
+                             # alignment, see README / ALIGNMENT_NOTES) | "start" (MediaSeq.Start, ~120 ms later)
+fill_timestamp_gaps = true   # insert silence for dropped ASF packets (timestamp gaps) so WAV time = stream time
+gap_min_s = 0.1              # timestamp gaps above this are real gaps (smaller ones are packet jitter)
+gap_warn_s = 0.5             # report a warning when the gaps of a file total more than this
+audio_stream = "0:a:0"       # ffmpeg -map for the audio stream (8 ASF files have 2 audio streams; first is used)
+# Exclusion rule for unusable audio (session gets no WAV / timing / events, has_audio = False; reason in the report):
+# peak or overall RMS (dBFS, full scale = 1) too low, or decoded duration much shorter than SoundSeq duration.
+# Checked sample of 40: usable files have peak >= -19 dBFS, RMS >= -44 dBFS; the excluded ones peak -90.3, RMS -109.7
+# (low-level, a few non-zero samples; NOT digital zero).
+min_peak_dbfs = -60
+min_rms_dbfs = -70
+min_duration_ratio = 0.9
+borderline_db = 10           # within this many dB above a level threshold -> warning, session kept
+align_n = 40                 # sessions used by --only align
+align_select = "even"        # "even" (evenly spaced) | "first"
+key_window_ms = 200          # Space press within this many ms before task end -> ended_by_key
+duration_tol_s = 1.0
+
+[events]
+# EventData.EventType codes (Tobii Studio). 1 and 2 were inspected: NumericData1/2 hold screen x/y pixel
+# positions (negative x = second monitor), TextData empty, only in 12 non-study recordings -> mouse clicks
+# (inferred, not documented by Tobii in the DB).
+[events.names]
+1 = "MouseClick1_inferred"
+2 = "MouseClick2_inferred"
+4 = "KeyPress"
+8 = "ImageStart"
+16 = "ImageEnd"
+2048 = "InstructionStart"
+4096 = "InstructionEnd"
