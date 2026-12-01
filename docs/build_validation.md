@@ -4,7 +4,9 @@ Build: army run_id `20261128-202852-b1f4` (log `.agent-army/runs/20261128-202852
 `uv run python -m begad_original.build_dataset --config config.toml --overwrite --workers 4`, exit 0,
 wall time 241.3 s, git_sha b0aa529 (working tree dirty). Stage order metadata -> gaze -> sound -> stimuli -> readme.
 Per session: gaze 1.4-3.7 s (mean 2.4), sound 0-3.7 s (mean 2.2).
-Validation scripts (scratch, not in repo): scratchpad val.py, val2.py, val3.py. All numbers below come from the run above.
+Validation scripts (scratch, not in repo): scratchpad val.py, val2.py, val3.py. All numbers below come from the run above, except where marked "Update 2026-12-01".
+
+**Update 2026-12-01 (rebuild with the same command, exit 0).** The TSV `King_devick_20190208_KD_214.tsv` is now present in `BEGAD_Raw/exported_data` (RecordingName 214, 227440 ms vs DB 227440.087 ms), so BEG-214 now has gaze. Changes against the numbers below: gaze files 203 (missing only BEG-111), 417,319 events, 17,664 dropped; build_report metadata warnings 6 and gaze warnings 1 (BEG-214 rows gone). BEG-214 checked against `BEGAD_ETRA25_BEG-214.csv`: 535 fixations and 695 saccades on both sides; 0 start and 0 end timestamp mismatches over 1,180 events with a reference start row. Everything else (participants, sound, stimuli) is unchanged apart from per-session processing times.
 
 ## Counts
 - used_in_analysis: True 196, False 8 (baseline 157 True / 3 False: BEGCO-006, BEGCO-012, BEGMCI-003; followup 39 True / 5 False: BEG-111, BEG-117, BEG-137, BEG-140, BEG-154). No longer NaN.
@@ -17,7 +19,7 @@ Validation scripts (scratch, not in repo): scratchpad val.py, val2.py, val3.py. 
 | total | 129 | 57 | 17 | 1 | 204 |
 
 - group_source: participants 157, pairs 47. longitudinal_pairs.csv: 44 pairs.
-- Gaze files 202 = has_gaze (set-equal). Missing only BEG-214, BEG-111 as expected. 416,089 events in total, 17,598 events dropped (no usable sample) across sessions.
+- Gaze files 202 = has_gaze (set-equal). Missing only BEG-214, BEG-111 as expected (BEG-214 added on 2026-12-01, see update above). 416,089 events in total, 17,598 events dropped (no usable sample) across sessions.
 - WAV files 124 = has_audio (set-equal). 80 sessions without WAV:
   - 68 excluded, source audio silent (peak -90.3 dBFS, RMS -109.7 dBFS, identical for all). All BEG-2xx (BEG-203 ... BEG-304).
   - 9 excluded, audio shorter than the recording (real audio 0.333 of expected; timeline 0.60-0.66 after gap filling, 28-31 dropped-packet gaps each): BEGAD-010, -012, -014, -020, BEGCO-013, -016, -021, -029, BEGMCI-013.

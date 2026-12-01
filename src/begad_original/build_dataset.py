@@ -183,7 +183,7 @@ def match_tsv(cfg: dict, rec: pd.DataFrame, report: list) -> list:
         if tsv in used_tsv or rid in out:
             continue
         used_tsv.add(tsv)
-        out[rid] = str(tsv.relative_to(root))
+        out[rid] = os.path.relpath(tsv, root)  # works for tsv_dir outside the config dir
     for tsv, (name, dur) in heads.items():
         if tsv not in used_tsv:
             log(report, "warning", "", f"TSV {tsv.name}: no free DB recording with name {name!r} and duration {dur} ms")
@@ -1544,7 +1544,7 @@ def build_readme(cfg: dict) -> Path:
         nogaze_raw = [i for i in no_gaze if not part.loc[part.session_id == i, "recording_id"].notna().iloc[0]]
         nogaze_tsv = [i for i in no_gaze if i not in nogaze_raw]
         if nogaze_tsv:
-            L.append(f"- No exported gaze TSV for: {', '.join(nogaze_tsv)} (BEG-214 is not going to be re-exported).")
+            L.append(f"- No exported gaze TSV for: {', '.join(nogaze_tsv)}.")
         if nogaze_raw:
             L.append(f"- No raw recording (follow-up not recorded) for: {', '.join(nogaze_raw)}; no gaze, no audio.")
     for g, ids in no_cog.items():

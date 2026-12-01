@@ -124,6 +124,18 @@ def test_match_tsv_best_duration(cfg, tmp_path):
     assert out == ["b.tsv", "a.tsv"]
 
 
+def test_match_tsv_dir_outside_config_root(cfg, tmp_path):
+    """tsv_dir given as an absolute path outside the config directory: stored path still resolves from _root."""
+    root, data = tmp_path / "cfgdir", tmp_path / "data"
+    root.mkdir(), data.mkdir()
+    _tsv(data / "a.tsv", "X", "1000.0")
+    c = {**cfg, "_root": root, "paths": {**cfg["paths"], "tsv_dir": str(data)}, "resolution": {**cfg["resolution"], "match_tolerance_ms": 2}}
+    rec = pd.DataFrame({"recording_id": ["r1"], "name": ["X"], "duration_ms": [1000.0]})
+    out = bd.match_tsv(c, rec, [])
+    assert out == [str(Path("..") / "data" / "a.tsv")]
+    assert (root / out[0]).resolve() == (data / "a.tsv").resolve()
+
+
 def _recs(rows):
     return pd.DataFrame(rows, columns=["recording_id", "name", "recording_date", "duration_ms", "is_second_visit", "key"])
 

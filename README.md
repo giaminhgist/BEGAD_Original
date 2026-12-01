@@ -187,7 +187,7 @@ Dữ liệu từ Tobii Pro Lab hoặc thiết bị khác sẽ cần viết lại
 
 ## 6. Ghi chú về dữ liệu BEGAD hiện tại
 
-- **Thiếu gaze:** BEG-214 không có TSV export, BEG-111 không có recording.
+- **Thiếu gaze:** BEG-111 không có recording. (BEG-214 đã có TSV export và gaze từ bản build 01/12/2026.)
 - **80/204 phiên không có audio:**
   - 68 phiên BEG-2xx/3xx ghi năm 2023–2024 có audio gốc im lặng.
   - 9 phiên ghi năm 2018–2019 bị recorder làm rơi khoảng 2/3 số gói.
