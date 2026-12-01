@@ -1,6 +1,199 @@
 stage,level,session_id,message
-gaze,warning,BEG-214,gaze skipped: no exported TSV for the chosen recording
-gaze,warning,BEG-111,gaze skipped: no exported TSV for the chosen recording
+metadata,warning,BEGCO-006,baseline not in participants file; group taken from pairs file
+metadata,warning,BEGCO-012,baseline not in participants file; group taken from pairs file
+metadata,warning,BEGMCI-003,baseline not in participants file; group taken from pairs file
+metadata,info,BEG-230,"duplicate decision: candidates ['230' (281116 ms, 2023-11-23 09:50:00); '230_3' (281480 ms, 2023-11-23 10:02:57)]; chosen '230_3' (281480 ms, 2023-11-23 10:02:57); reason: latest recording_date among eligible"
+metadata,info,BEG-272,"duplicate decision: candidates ['272' (239650 ms, 2024-03-21 10:46:00); '272' (179398 ms, 2024-03-21 13:47:48)]; chosen '272' (239650 ms, 2024-03-21 10:46:00); reason: override"
+metadata,info,BEG-302,"duplicate decision: candidates ['302' (272752 ms, 2024-06-04 10:45:28); '302-2' (236058 ms, 2024-06-04 10:57:31)]; chosen '302-2' (236058 ms, 2024-06-04 10:57:31); reason: latest recording_date among eligible"
+metadata,info,BEGAD-006,"duplicate decision: candidates ['BEGAT-006' (365724 ms, 2018-10-08 10:12:40); 'BEGAD-006 II' (336967 ms, 2019-02-22 09:42:56)]; chosen 'BEGAT-006' (365724 ms, 2018-10-08 10:12:40); reason: only eligible candidate"
+metadata,info,BEGAD-019,"duplicate decision: candidates ['BEGAT-019' (265361 ms, 2019-02-04 13:30:13); 'BEGAD019 II' (266842 ms, 2019-02-22 09:04:53)]; chosen 'BEGAT-019' (265361 ms, 2019-02-04 13:30:13); reason: only eligible candidate"
+metadata,info,BEGCO-004,"duplicate decision: candidates ['BEGCO-004 20.6.2018 RM' (222293 ms, 2018-06-20 10:56:33); 'BEGCO-004,2 20.6.2018 RM' (191043 ms, 2018-06-20 11:04:08)]; chosen 'BEGCO-004,2 20.6.2018 RM' (191043 ms, 2018-06-20 11:04:08); reason: latest recording_date among eligible"
+metadata,info,BEGCO-013,"duplicate decision: candidates ['BEGCO-013 5.7.2018 RR' (265653 ms, 2018-07-05 10:26:22); 'BEGCO-013 II' (263184 ms, 2019-02-22 10:27:44)]; chosen 'BEGCO-013 5.7.2018 RR' (265653 ms, 2018-07-05 10:26:22); reason: only eligible candidate"
+metadata,info,BEGCO-028,"duplicate decision: candidates ['BEGCO-028' (269265 ms, 2018-10-01 09:06:24); 'BEGCO-028 II' (252016 ms, 2019-02-22 10:49:26)]; chosen 'BEGCO-028' (269265 ms, 2018-10-01 09:06:24); reason: only eligible candidate"
+metadata,info,BEGCO-029,"duplicate decision: candidates ['BEGCO-029' (273608 ms, 2018-10-08 09:49:55); 'BEGCO-029 II' (95484 ms, 2019-02-22 09:17:38); 'BEGCo-029 II' (234967 ms, 2019-02-22 09:21:50)]; chosen 'BEGCO-029' (273608 ms, 2018-10-08 09:49:55); reason: only eligible candidate"
+metadata,info,BEGMCI-005,"duplicate decision: candidates []; chosen 'BEGMCI 1.8.2018 SK' (243818 ms, 2018-08-01 14:37:39); reason: override"
+metadata,info,BEGMCI-018,"duplicate decision: candidates ['BEGMCI-018 19.6.2018 AS' (277335 ms, 2018-06-19 13:25:07); 'BEGMCI-018,2 19.8.2018 AS' (245099 ms, 2018-06-19 13:41:00)]; chosen 'BEGMCI-018,2 19.8.2018 AS' (245099 ms, 2018-06-19 13:41:00); reason: latest recording_date among eligible"
+metadata,info,BEGCO-006,"duplicate decision: candidates ['BEGCO-006 21.6.2018 PR' (301136 ms, 2018-06-21 10:51:29); 'BEGCO-006 11.2.2019' (270840 ms, 2019-02-11 15:45:48)]; chosen 'BEGCO-006 11.2.2019' (270840 ms, 2019-02-11 15:45:48); reason: override"
+metadata,info,BEG-110,"duplicate decision: candidates ['110' (725 ms, 2023-01-16 10:42:38); '110' (143 ms, 2023-01-16 10:44:13); '110' (346999 ms, 2023-01-16 10:47:31)]; chosen '110' (346999 ms, 2023-01-16 10:47:31); reason: only eligible candidate"
+metadata,warning,BEG-111,"no raw recording for key ('BEG', 111) (follow-up not recorded)"
+metadata,info,,"unused raw recording [duplicate]: '110' (725 ms, 2023-01-16 10:42:38); gaze_tsv=yes"
+metadata,info,,"unused raw recording [duplicate]: '110' (143 ms, 2023-01-16 10:44:13); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '207' (299682 ms, 2023-08-30 10:44:42); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '213' (249135 ms, 2023-09-27 12:32:49); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '215' (196227 ms, 2023-10-05 09:54:12); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '224' (231624 ms, 2023-11-01 13:06:57); gaze_tsv=yes"
+metadata,info,,"unused raw recording [duplicate]: '230' (281116 ms, 2023-11-23 09:50:00); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '243' (227257 ms, 2024-01-12 12:56:00); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '264' (211386 ms, 2024-03-01 10:51:10); gaze_tsv=yes"
+metadata,info,,"unused raw recording [duplicate (later session, not used)]: '272' (179398 ms, 2024-03-21 13:47:48); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '288' (292707 ms, 2024-04-29 10:15:26); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '289' (274987 ms, 2024-05-06 10:48:51); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '292' (273661 ms, 2024-05-13 13:08:57); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '293' (269366 ms, 2024-05-13 11:58:57); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '300' (204669 ms, 2024-05-30 11:53:10); gaze_tsv=yes"
+metadata,info,,"unused raw recording [duplicate]: '302' (272752 ms, 2024-06-04 10:45:28); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '303' (233105 ms, 2024-05-15 13:30:44); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: '303-2' (209593 ms, 2024-05-15 13:42:23); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'BEG 27.7.2018 LP' (326070 ms, 2018-06-27 11:14:54); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG401' (328323 ms, 2025-01-17 12:38:45); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG402' (257187 ms, 2025-01-30 13:30:14); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG403' (286854 ms, 2025-01-22 17:06:50); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG404' (263216 ms, 2025-01-31 11:42:42); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG405' (307681 ms, 2025-02-05 11:25:22); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG406' (249838 ms, 2025-04-09 10:35:56); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG407' (290203 ms, 2025-04-11 11:24:51); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG409' (291639 ms, 2025-04-17 10:27:39); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG410' (162244 ms, 2025-04-25 13:35:31); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG410' (303955 ms, 2025-04-25 13:39:47); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG411' (288190 ms, 2025-04-22 10:52:42); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG412' (246849 ms, 2025-05-05 10:19:49); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG413' (271436 ms, 2025-05-13 12:26:55); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG414' (268783 ms, 2025-05-15 11:17:14); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG416' (234860 ms, 2025-05-22 10:20:50); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG417' (245797 ms, 2025-05-30 12:17:42); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG418' (4241550 ms, 2025-07-01 10:33:15); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG419' (289423 ms, 2025-06-19 11:30:42); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG420' (345471 ms, 2025-06-26 10:23:13); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG421' (315290 ms, 2025-08-06 10:21:46); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG422' (266339 ms, 2025-09-19 10:23:07); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG423' (290301 ms, 2025-08-22 10:22:35); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG424' (386911 ms, 2025-08-29 11:22:03); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG425' (316647 ms, 2025-09-12 11:34:38); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG426' (305588 ms, 2025-09-26 11:27:44); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG427' (256949 ms, 2025-09-09 10:27:17); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG428' (248995 ms, 2025-10-02 10:24:15); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG429' (240006 ms, 2025-10-03 11:43:26); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG430' (328603 ms, 2025-09-18 10:58:42); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG431' (295539 ms, 2025-10-31 11:35:16); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG432' (284005 ms, 2025-11-14 11:58:49); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG433' (288885 ms, 2025-11-04 16:00:14); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG434' (418828 ms, 2025-10-09 11:42:47); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG435' (240327 ms, 2025-10-30 10:31:18); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG436' (235058 ms, 2025-11-13 10:27:44); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG437' (278245 ms, 2025-11-06 11:33:28); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG438' (287226 ms, 2025-12-04 10:23:18); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG439' (291106 ms, 2025-12-11 11:15:41); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG440' (263647 ms, 2025-12-16 10:27:04); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG441' (236765 ms, 2025-11-28 12:44:01); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG442' (234667 ms, 2025-12-02 12:47:19); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG443' (247407 ms, 2026-01-09 11:15:47); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG444' (301129 ms, 2026-01-07 10:30:39); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG445' (241058 ms, 2026-01-21 10:55:08); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG446' (323808 ms, 2026-02-18 11:28:05); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG447' (270475 ms, 2026-01-28 11:24:30); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG448' (203886 ms, 2026-02-13 10:22:53); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG449' (234340 ms, 2026-01-30 13:50:44); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG450' (268134 ms, 2026-02-06 11:27:18); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEG452' (316405 ms, 2026-02-03 10:28:18); gaze_tsv=yes"
+metadata,info,,"unused raw recording [second_visit]: 'BEGAD-006 II' (336967 ms, 2019-02-22 09:42:56); gaze_tsv=yes"
+metadata,info,,"unused raw recording [second_visit]: 'BEGAD-013 II' (284290 ms, 2019-03-15 14:03:45); gaze_tsv=yes"
+metadata,info,,"unused raw recording [second_visit]: 'BEGAD019 II' (266842 ms, 2019-02-22 09:04:53); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEGAT-004' (383517 ms, 2018-09-27 13:42:54); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEGAT-008 KK 15.10.2018' (257828 ms, 2018-10-15 14:35:24); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEGAT-011' (298770 ms, 2018-11-28 10:38:18); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEGAT-013' (298164 ms, 2019-01-14 11:30:01); gaze_tsv=yes"
+metadata,info,,"unused raw recording [duplicate]: 'BEGCO-004 20.6.2018 RM' (222293 ms, 2018-06-20 10:56:33); gaze_tsv=yes"
+metadata,info,,"unused raw recording [duplicate (earlier session, not used)]: 'BEGCO-006 21.6.2018 PR' (301136 ms, 2018-06-21 10:51:29); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEGCO-007 21.6.2018 MLP' (292726 ms, 2018-06-21 15:48:16); gaze_tsv=yes"
+metadata,info,,"unused raw recording [second_visit]: 'BEGCO-013 II' (263184 ms, 2019-02-22 10:27:44); gaze_tsv=yes"
+metadata,info,,"unused raw recording [second_visit]: 'BEGCO-028 II' (252016 ms, 2019-02-22 10:49:26); gaze_tsv=yes"
+metadata,info,,"unused raw recording [second_visit]: 'BEGCO-029 II' (95484 ms, 2019-02-22 09:17:38); gaze_tsv=yes"
+metadata,info,,"unused raw recording [unlisted]: 'BEGCO-039' (260136 ms, 2018-11-27 12:12:15); gaze_tsv=yes"
+metadata,info,,"unused raw recording [second_visit]: 'BEGCo-029 II' (234967 ms, 2019-02-22 09:21:50); gaze_tsv=yes"
+metadata,info,,"unused raw recording [duplicate]: 'BEGMCI-018 19.6.2018 AS' (277335 ms, 2018-06-19 13:25:07); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'BEGNPH 24.9.2018 TESTI_poista tämä' (71769 ms, 2018-09-24 10:26:41); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'BEGNPH-003' (346724 ms, 2019-03-20 15:37:07); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'BEGNPH-004' (258149 ms, 2019-03-20 14:46:06); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'BEGNPH-00testi 1.10.2018 TT' (61677 ms, 2018-10-01 11:43:22); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'BEGNPH-102' (324665 ms, 2019-03-19 15:01:40); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Dell_test_noscreen' (119637 ms, 2022-07-19 11:34:17); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'NPH-001' (282121 ms, 2019-02-21 10:39:12); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'NPH-002' (259914 ms, 2019-02-21 12:21:21); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'NPH-006 15.7.2019 IK' (276692 ms, 2019-07-15 16:17:32); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'NPH-007 16.7.2019 UU' (382377 ms, 2019-07-16 14:47:13); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'NPH-008 16.7.2019 AH' (312350 ms, 2019-07-16 16:25:41); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'NPH-009 17.7.2019 NP' (259849 ms, 2019-07-17 14:56:39); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'NPH-011 17.7.2019 LH' (360136 ms, 2019-07-17 16:15:49); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'NPH-012 18.7.2019 PK' (271301 ms, 2019-07-18 15:49:42); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'NPH-testi keskiviikko' (68658 ms, 2018-09-26 09:35:46); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Nph-101' (357023 ms, 2019-02-21 14:06:27); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Rec 01' (208469 ms, 2018-05-17 11:50:34); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Rec 02' (11797 ms, 2019-02-07 08:33:47); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Rec 03' (9612 ms, 2019-02-07 08:52:55); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Rec 04' (101526 ms, 2022-07-19 14:28:59); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Rec 05' (28842 ms, 2023-11-23 10:00:58); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Rec 06' (340589 ms, 2023-12-18 12:59:24); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Rec 07' (117075 ms, 2025-01-22 13:23:47); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Rec 08' (289870 ms, 2025-04-15 13:15:31); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Rec 09' (235008 ms, 2025-05-23 10:17:07); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Sami-BRIO-test' (70839 ms, 2022-07-19 13:46:39); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Sami_BRIO2' (32075 ms, 2022-07-19 13:54:49); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Sami_BRIO3' (58443 ms, 2022-07-19 13:57:23); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Sami_testaa' (188438 ms, 2019-09-30 14:28:14); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Samitestaa1' (545114 ms, 2024-10-22 10:27:27); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Testi001' (583307 ms, 2022-10-19 12:20:20); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Testi002' (398604 ms, 2022-10-19 12:40:42); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Testi004' (55946 ms, 2022-10-19 14:38:53); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Testi005' (643757 ms, 2022-10-19 14:41:37); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Testi006' (136135 ms, 2022-11-02 10:15:05); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'Testi2023158' (62106 ms, 2023-08-15 11:36:14); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'dell2_test' (183448 ms, 2022-07-19 11:50:44); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'sami7' (130586 ms, 2022-07-19 14:44:57); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'test' (747811 ms, 2024-10-22 11:21:44); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'test' (397619 ms, 2024-10-22 11:38:14); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'test' (134564 ms, 2024-10-23 10:12:37); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'test' (42720 ms, 2025-01-17 10:15:53); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'test' (117450 ms, 2025-04-01 09:01:58); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'test1' (153537 ms, 2024-12-05 10:13:44); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'test2' (276760 ms, 2024-12-05 10:55:14); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'test3' (245424 ms, 2024-12-05 11:06:40); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi003' (499614 ms, 2022-10-19 14:07:30); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi008' (664394 ms, 2022-11-02 12:17:09); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi009' (276097 ms, 2022-11-02 13:00:11); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi10' (410659 ms, 2022-11-28 12:29:33); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi20' (58809 ms, 2023-02-06 15:25:34); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi21' (23504 ms, 2023-02-07 08:56:07); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi22' (224394 ms, 2023-03-14 10:22:13); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi23' (200567 ms, 2023-03-14 10:40:28); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi40b' (203391 ms, 2023-04-03 11:51:18); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testi9' (119749 ms, 2023-08-25 09:48:06); gaze_tsv=yes"
+metadata,info,,"unused raw recording [junk]: 'testu99' (177575 ms, 2023-05-11 12:19:03); gaze_tsv=yes"
+metadata,warning,BEG-297,COGDATA copy_fig4=11.0 above expected maximum (kept as is)
+metadata,warning,BEGMCI-015,COGDATA wordlist_savings_pct=250.0 above expected maximum (kept as is)
+metadata,info,BEGCO-039,COGDATA row not used by any session
+metadata,info,BEG-243,COGDATA row not used by any session
+metadata,info,BEG-264,COGDATA row not used by any session
+metadata,info,BEG-273,COGDATA row not used by any session
+metadata,info,BEG-288,COGDATA row not used by any session
+metadata,info,BEG-289,COGDATA row not used by any session
+metadata,info,BEG-293,COGDATA row not used by any session
+metadata,info,BEG-300,COGDATA row not used by any session
+metadata,info,BEG-303,COGDATA row not used by any session
+metadata,info,BEG-207,COGDATA row not used by any session
+metadata,info,BEG-213,COGDATA row not used by any session
+metadata,info,BEG-215,COGDATA row not used by any session
+metadata,info,BEG-224,COGDATA row not used by any session
+metadata,info,BEG-241,COGDATA row not used by any session
+metadata,info,BEG-290,COGDATA row not used by any session
+metadata,info,BEG-292,COGDATA row not used by any session
+metadata,info,BEG-298,COGDATA row not used by any session
+metadata,info,BEGAD-001,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-002,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-003,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-005,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-006,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-007,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-009,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-010,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-012,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-014,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-015,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-016,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-017,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-018,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-019,not in COGDATA: score columns are NaN
+metadata,info,BEGAD-020,not in COGDATA: score columns are NaN
+gaze,warning,BEG-111,gaze skipped: no raw recording (follow-up not recorded)
 sound,info,BEG-201,"audio levels: peak -19.3 dBFS, RMS -42.6 dBFS, decoded/expected 0.999"
 sound,info,BEG-202,"audio levels: peak -9.9 dBFS, RMS -35.2 dBFS, decoded/expected 0.999"
 sound,info,BEG-203,"audio levels: peak -90.3 dBFS, RMS -109.7 dBFS, decoded/expected 0.999"
@@ -200,7 +393,7 @@ sound,warning,BEGCO-016,"audio timeline has 29 gap(s) > 0.1 s totalling 89.2 s (
 sound,info,BEGCO-016,"audio levels: peak -7.6 dBFS, RMS -34.1 dBFS, decoded/expected 0.651"
 sound,warning,BEGCO-016,"sound excluded: audio shorter than the recording: min(timeline, real audio)/expected 0.333 < 0.9 (truncated) (timeline 0.651, real audio 0.333 of the expected 280.8 s)"
 sound,info,BEGCO-017,"audio levels: peak -6.1 dBFS, RMS -28.4 dBFS, decoded/expected 0.999"
-sound,warning,BEGCO-018,ffmpeg decode warnings: [aist#0:0/pcm_s16le @ 0x606e7096f1c0] Guessed Channel Layout: stereo
+sound,warning,BEGCO-018,ffmpeg decode warnings: [aist#0:0/pcm_s16le @ 0x5c6ecacde1c0] Guessed Channel Layout: stereo
 sound,info,BEGCO-018,"audio levels: peak -13.0 dBFS, RMS -35.5 dBFS, decoded/expected 1.008"
 sound,info,BEGCO-019,"audio levels: peak -6.2 dBFS, RMS -29.6 dBFS, decoded/expected 0.999"
 sound,info,BEGCO-020,"audio levels: peak -2.1 dBFS, RMS -26.7 dBFS, decoded/expected 0.999"
@@ -297,198 +490,3 @@ stimuli,info,,"stimulus 'Instruction Element': 10 distinct (file, position, size
 stimuli,info,,stimulus 'Instruction Element': no image file in IMAGE (instruction element or missing); not copied
 stimuli,info,,"stimulus 'Instruction Element 2': 6 distinct (file, position, size) variants; first kept"
 stimuli,info,,stimulus 'Instruction Element 2': no image file in IMAGE (instruction element or missing); not copied
-metadata,warning,BEGCO-006,baseline not in participants file; group taken from pairs file
-metadata,warning,BEGCO-012,baseline not in participants file; group taken from pairs file
-metadata,warning,BEGMCI-003,baseline not in participants file; group taken from pairs file
-metadata,warning,BEG-214,"chosen recording '214' (227440 ms, 2023-10-04 12:12:21) has no exported gaze TSV"
-metadata,info,BEG-230,"duplicate decision: candidates ['230' (281116 ms, 2023-11-23 09:50:00); '230_3' (281480 ms, 2023-11-23 10:02:57)]; chosen '230_3' (281480 ms, 2023-11-23 10:02:57); reason: latest recording_date among eligible"
-metadata,info,BEG-272,"duplicate decision: candidates ['272' (239650 ms, 2024-03-21 10:46:00); '272' (179398 ms, 2024-03-21 13:47:48)]; chosen '272' (239650 ms, 2024-03-21 10:46:00); reason: override"
-metadata,info,BEG-302,"duplicate decision: candidates ['302' (272752 ms, 2024-06-04 10:45:28); '302-2' (236058 ms, 2024-06-04 10:57:31)]; chosen '302-2' (236058 ms, 2024-06-04 10:57:31); reason: latest recording_date among eligible"
-metadata,info,BEGAD-006,"duplicate decision: candidates ['BEGAT-006' (365724 ms, 2018-10-08 10:12:40); 'BEGAD-006 II' (336967 ms, 2019-02-22 09:42:56)]; chosen 'BEGAT-006' (365724 ms, 2018-10-08 10:12:40); reason: only eligible candidate"
-metadata,info,BEGAD-019,"duplicate decision: candidates ['BEGAT-019' (265361 ms, 2019-02-04 13:30:13); 'BEGAD019 II' (266842 ms, 2019-02-22 09:04:53)]; chosen 'BEGAT-019' (265361 ms, 2019-02-04 13:30:13); reason: only eligible candidate"
-metadata,info,BEGCO-004,"duplicate decision: candidates ['BEGCO-004 20.6.2018 RM' (222293 ms, 2018-06-20 10:56:33); 'BEGCO-004,2 20.6.2018 RM' (191043 ms, 2018-06-20 11:04:08)]; chosen 'BEGCO-004,2 20.6.2018 RM' (191043 ms, 2018-06-20 11:04:08); reason: latest recording_date among eligible"
-metadata,info,BEGCO-013,"duplicate decision: candidates ['BEGCO-013 5.7.2018 RR' (265653 ms, 2018-07-05 10:26:22); 'BEGCO-013 II' (263184 ms, 2019-02-22 10:27:44)]; chosen 'BEGCO-013 5.7.2018 RR' (265653 ms, 2018-07-05 10:26:22); reason: only eligible candidate"
-metadata,info,BEGCO-028,"duplicate decision: candidates ['BEGCO-028' (269265 ms, 2018-10-01 09:06:24); 'BEGCO-028 II' (252016 ms, 2019-02-22 10:49:26)]; chosen 'BEGCO-028' (269265 ms, 2018-10-01 09:06:24); reason: only eligible candidate"
-metadata,info,BEGCO-029,"duplicate decision: candidates ['BEGCO-029' (273608 ms, 2018-10-08 09:49:55); 'BEGCO-029 II' (95484 ms, 2019-02-22 09:17:38); 'BEGCo-029 II' (234967 ms, 2019-02-22 09:21:50)]; chosen 'BEGCO-029' (273608 ms, 2018-10-08 09:49:55); reason: only eligible candidate"
-metadata,info,BEGMCI-005,"duplicate decision: candidates []; chosen 'BEGMCI 1.8.2018 SK' (243818 ms, 2018-08-01 14:37:39); reason: override"
-metadata,info,BEGMCI-018,"duplicate decision: candidates ['BEGMCI-018 19.6.2018 AS' (277335 ms, 2018-06-19 13:25:07); 'BEGMCI-018,2 19.8.2018 AS' (245099 ms, 2018-06-19 13:41:00)]; chosen 'BEGMCI-018,2 19.8.2018 AS' (245099 ms, 2018-06-19 13:41:00); reason: latest recording_date among eligible"
-metadata,info,BEGCO-006,"duplicate decision: candidates ['BEGCO-006 21.6.2018 PR' (301136 ms, 2018-06-21 10:51:29); 'BEGCO-006 11.2.2019' (270840 ms, 2019-02-11 15:45:48)]; chosen 'BEGCO-006 11.2.2019' (270840 ms, 2019-02-11 15:45:48); reason: override"
-metadata,info,BEG-110,"duplicate decision: candidates ['110' (725 ms, 2023-01-16 10:42:38); '110' (143 ms, 2023-01-16 10:44:13); '110' (346999 ms, 2023-01-16 10:47:31)]; chosen '110' (346999 ms, 2023-01-16 10:47:31); reason: only eligible candidate"
-metadata,warning,BEG-111,"no raw recording for key ('BEG', 111) (follow-up not recorded)"
-metadata,info,,"unused raw recording [duplicate]: '110' (725 ms, 2023-01-16 10:42:38); gaze_tsv=yes"
-metadata,info,,"unused raw recording [duplicate]: '110' (143 ms, 2023-01-16 10:44:13); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '207' (299682 ms, 2023-08-30 10:44:42); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '213' (249135 ms, 2023-09-27 12:32:49); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '215' (196227 ms, 2023-10-05 09:54:12); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '224' (231624 ms, 2023-11-01 13:06:57); gaze_tsv=yes"
-metadata,info,,"unused raw recording [duplicate]: '230' (281116 ms, 2023-11-23 09:50:00); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '243' (227257 ms, 2024-01-12 12:56:00); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '264' (211386 ms, 2024-03-01 10:51:10); gaze_tsv=yes"
-metadata,info,,"unused raw recording [duplicate (later session, not used)]: '272' (179398 ms, 2024-03-21 13:47:48); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '288' (292707 ms, 2024-04-29 10:15:26); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '289' (274987 ms, 2024-05-06 10:48:51); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '292' (273661 ms, 2024-05-13 13:08:57); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '293' (269366 ms, 2024-05-13 11:58:57); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '300' (204669 ms, 2024-05-30 11:53:10); gaze_tsv=yes"
-metadata,info,,"unused raw recording [duplicate]: '302' (272752 ms, 2024-06-04 10:45:28); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '303' (233105 ms, 2024-05-15 13:30:44); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: '303-2' (209593 ms, 2024-05-15 13:42:23); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'BEG 27.7.2018 LP' (326070 ms, 2018-06-27 11:14:54); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG401' (328323 ms, 2025-01-17 12:38:45); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG402' (257187 ms, 2025-01-30 13:30:14); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG403' (286854 ms, 2025-01-22 17:06:50); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG404' (263216 ms, 2025-01-31 11:42:42); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG405' (307681 ms, 2025-02-05 11:25:22); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG406' (249838 ms, 2025-04-09 10:35:56); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG407' (290203 ms, 2025-04-11 11:24:51); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG409' (291639 ms, 2025-04-17 10:27:39); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG410' (162244 ms, 2025-04-25 13:35:31); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG410' (303955 ms, 2025-04-25 13:39:47); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG411' (288190 ms, 2025-04-22 10:52:42); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG412' (246849 ms, 2025-05-05 10:19:49); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG413' (271436 ms, 2025-05-13 12:26:55); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG414' (268783 ms, 2025-05-15 11:17:14); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG416' (234860 ms, 2025-05-22 10:20:50); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG417' (245797 ms, 2025-05-30 12:17:42); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG418' (4241550 ms, 2025-07-01 10:33:15); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG419' (289423 ms, 2025-06-19 11:30:42); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG420' (345471 ms, 2025-06-26 10:23:13); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG421' (315290 ms, 2025-08-06 10:21:46); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG422' (266339 ms, 2025-09-19 10:23:07); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG423' (290301 ms, 2025-08-22 10:22:35); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG424' (386911 ms, 2025-08-29 11:22:03); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG425' (316647 ms, 2025-09-12 11:34:38); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG426' (305588 ms, 2025-09-26 11:27:44); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG427' (256949 ms, 2025-09-09 10:27:17); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG428' (248995 ms, 2025-10-02 10:24:15); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG429' (240006 ms, 2025-10-03 11:43:26); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG430' (328603 ms, 2025-09-18 10:58:42); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG431' (295539 ms, 2025-10-31 11:35:16); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG432' (284005 ms, 2025-11-14 11:58:49); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG433' (288885 ms, 2025-11-04 16:00:14); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG434' (418828 ms, 2025-10-09 11:42:47); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG435' (240327 ms, 2025-10-30 10:31:18); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG436' (235058 ms, 2025-11-13 10:27:44); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG437' (278245 ms, 2025-11-06 11:33:28); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG438' (287226 ms, 2025-12-04 10:23:18); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG439' (291106 ms, 2025-12-11 11:15:41); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG440' (263647 ms, 2025-12-16 10:27:04); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG441' (236765 ms, 2025-11-28 12:44:01); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG442' (234667 ms, 2025-12-02 12:47:19); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG443' (247407 ms, 2026-01-09 11:15:47); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG444' (301129 ms, 2026-01-07 10:30:39); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG445' (241058 ms, 2026-01-21 10:55:08); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG446' (323808 ms, 2026-02-18 11:28:05); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG447' (270475 ms, 2026-01-28 11:24:30); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG448' (203886 ms, 2026-02-13 10:22:53); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG449' (234340 ms, 2026-01-30 13:50:44); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG450' (268134 ms, 2026-02-06 11:27:18); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEG452' (316405 ms, 2026-02-03 10:28:18); gaze_tsv=yes"
-metadata,info,,"unused raw recording [second_visit]: 'BEGAD-006 II' (336967 ms, 2019-02-22 09:42:56); gaze_tsv=yes"
-metadata,info,,"unused raw recording [second_visit]: 'BEGAD-013 II' (284290 ms, 2019-03-15 14:03:45); gaze_tsv=yes"
-metadata,info,,"unused raw recording [second_visit]: 'BEGAD019 II' (266842 ms, 2019-02-22 09:04:53); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEGAT-004' (383517 ms, 2018-09-27 13:42:54); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEGAT-008 KK 15.10.2018' (257828 ms, 2018-10-15 14:35:24); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEGAT-011' (298770 ms, 2018-11-28 10:38:18); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEGAT-013' (298164 ms, 2019-01-14 11:30:01); gaze_tsv=yes"
-metadata,info,,"unused raw recording [duplicate]: 'BEGCO-004 20.6.2018 RM' (222293 ms, 2018-06-20 10:56:33); gaze_tsv=yes"
-metadata,info,,"unused raw recording [duplicate (earlier session, not used)]: 'BEGCO-006 21.6.2018 PR' (301136 ms, 2018-06-21 10:51:29); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEGCO-007 21.6.2018 MLP' (292726 ms, 2018-06-21 15:48:16); gaze_tsv=yes"
-metadata,info,,"unused raw recording [second_visit]: 'BEGCO-013 II' (263184 ms, 2019-02-22 10:27:44); gaze_tsv=yes"
-metadata,info,,"unused raw recording [second_visit]: 'BEGCO-028 II' (252016 ms, 2019-02-22 10:49:26); gaze_tsv=yes"
-metadata,info,,"unused raw recording [second_visit]: 'BEGCO-029 II' (95484 ms, 2019-02-22 09:17:38); gaze_tsv=yes"
-metadata,info,,"unused raw recording [unlisted]: 'BEGCO-039' (260136 ms, 2018-11-27 12:12:15); gaze_tsv=yes"
-metadata,info,,"unused raw recording [second_visit]: 'BEGCo-029 II' (234967 ms, 2019-02-22 09:21:50); gaze_tsv=yes"
-metadata,info,,"unused raw recording [duplicate]: 'BEGMCI-018 19.6.2018 AS' (277335 ms, 2018-06-19 13:25:07); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'BEGNPH 24.9.2018 TESTI_poista tämä' (71769 ms, 2018-09-24 10:26:41); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'BEGNPH-003' (346724 ms, 2019-03-20 15:37:07); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'BEGNPH-004' (258149 ms, 2019-03-20 14:46:06); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'BEGNPH-00testi 1.10.2018 TT' (61677 ms, 2018-10-01 11:43:22); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'BEGNPH-102' (324665 ms, 2019-03-19 15:01:40); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Dell_test_noscreen' (119637 ms, 2022-07-19 11:34:17); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'NPH-001' (282121 ms, 2019-02-21 10:39:12); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'NPH-002' (259914 ms, 2019-02-21 12:21:21); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'NPH-006 15.7.2019 IK' (276692 ms, 2019-07-15 16:17:32); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'NPH-007 16.7.2019 UU' (382377 ms, 2019-07-16 14:47:13); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'NPH-008 16.7.2019 AH' (312350 ms, 2019-07-16 16:25:41); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'NPH-009 17.7.2019 NP' (259849 ms, 2019-07-17 14:56:39); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'NPH-011 17.7.2019 LH' (360136 ms, 2019-07-17 16:15:49); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'NPH-012 18.7.2019 PK' (271301 ms, 2019-07-18 15:49:42); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'NPH-testi keskiviikko' (68658 ms, 2018-09-26 09:35:46); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Nph-101' (357023 ms, 2019-02-21 14:06:27); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Rec 01' (208469 ms, 2018-05-17 11:50:34); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Rec 02' (11797 ms, 2019-02-07 08:33:47); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Rec 03' (9612 ms, 2019-02-07 08:52:55); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Rec 04' (101526 ms, 2022-07-19 14:28:59); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Rec 05' (28842 ms, 2023-11-23 10:00:58); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Rec 06' (340589 ms, 2023-12-18 12:59:24); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Rec 07' (117075 ms, 2025-01-22 13:23:47); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Rec 08' (289870 ms, 2025-04-15 13:15:31); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Rec 09' (235008 ms, 2025-05-23 10:17:07); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Sami-BRIO-test' (70839 ms, 2022-07-19 13:46:39); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Sami_BRIO2' (32075 ms, 2022-07-19 13:54:49); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Sami_BRIO3' (58443 ms, 2022-07-19 13:57:23); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Sami_testaa' (188438 ms, 2019-09-30 14:28:14); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Samitestaa1' (545114 ms, 2024-10-22 10:27:27); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Testi001' (583307 ms, 2022-10-19 12:20:20); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Testi002' (398604 ms, 2022-10-19 12:40:42); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Testi004' (55946 ms, 2022-10-19 14:38:53); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Testi005' (643757 ms, 2022-10-19 14:41:37); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Testi006' (136135 ms, 2022-11-02 10:15:05); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'Testi2023158' (62106 ms, 2023-08-15 11:36:14); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'dell2_test' (183448 ms, 2022-07-19 11:50:44); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'sami7' (130586 ms, 2022-07-19 14:44:57); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'test' (747811 ms, 2024-10-22 11:21:44); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'test' (397619 ms, 2024-10-22 11:38:14); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'test' (134564 ms, 2024-10-23 10:12:37); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'test' (42720 ms, 2025-01-17 10:15:53); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'test' (117450 ms, 2025-04-01 09:01:58); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'test1' (153537 ms, 2024-12-05 10:13:44); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'test2' (276760 ms, 2024-12-05 10:55:14); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'test3' (245424 ms, 2024-12-05 11:06:40); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi003' (499614 ms, 2022-10-19 14:07:30); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi008' (664394 ms, 2022-11-02 12:17:09); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi009' (276097 ms, 2022-11-02 13:00:11); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi10' (410659 ms, 2022-11-28 12:29:33); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi20' (58809 ms, 2023-02-06 15:25:34); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi21' (23504 ms, 2023-02-07 08:56:07); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi22' (224394 ms, 2023-03-14 10:22:13); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi23' (200567 ms, 2023-03-14 10:40:28); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi40b' (203391 ms, 2023-04-03 11:51:18); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testi9' (119749 ms, 2023-08-25 09:48:06); gaze_tsv=yes"
-metadata,info,,"unused raw recording [junk]: 'testu99' (177575 ms, 2023-05-11 12:19:03); gaze_tsv=yes"
-metadata,warning,BEG-297,COGDATA copy_fig4=11.0 above expected maximum (kept as is)
-metadata,warning,BEGMCI-015,COGDATA wordlist_savings_pct=250.0 above expected maximum (kept as is)
-metadata,info,BEGCO-039,COGDATA row not used by any session
-metadata,info,BEG-243,COGDATA row not used by any session
-metadata,info,BEG-264,COGDATA row not used by any session
-metadata,info,BEG-273,COGDATA row not used by any session
-metadata,info,BEG-288,COGDATA row not used by any session
-metadata,info,BEG-289,COGDATA row not used by any session
-metadata,info,BEG-293,COGDATA row not used by any session
-metadata,info,BEG-300,COGDATA row not used by any session
-metadata,info,BEG-303,COGDATA row not used by any session
-metadata,info,BEG-207,COGDATA row not used by any session
-metadata,info,BEG-213,COGDATA row not used by any session
-metadata,info,BEG-215,COGDATA row not used by any session
-metadata,info,BEG-224,COGDATA row not used by any session
-metadata,info,BEG-241,COGDATA row not used by any session
-metadata,info,BEG-290,COGDATA row not used by any session
-metadata,info,BEG-292,COGDATA row not used by any session
-metadata,info,BEG-298,COGDATA row not used by any session
-metadata,info,BEGAD-001,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-002,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-003,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-005,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-006,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-007,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-009,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-010,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-012,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-014,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-015,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-016,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-017,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-018,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-019,not in COGDATA: score columns are NaN
-metadata,info,BEGAD-020,not in COGDATA: score columns are NaN

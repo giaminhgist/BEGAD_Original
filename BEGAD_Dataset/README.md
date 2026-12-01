@@ -4,16 +4,16 @@ Eye-tracking (Tobii Studio export, King-Devick and reading tasks) with audio, de
 
 ## Provenance
 
-- Build date (UTC): 2026-11-28 20:52
-- Code commit: b0aa529; config.toml sha256[:12]: `3dece166b867`
+- Build date (UTC): 2026-12-01 23:08
+- Code commit: cd3f2d7; config.toml sha256[:12]: `3dece166b867`
 - Inputs (read-only): `BEGAD_Raw/database.db3`, `BEGAD_Raw/exported_data`, `BEGAD_Raw/Sounds`, `BEGAD_Raw/IMAGE`, `BEGAD_Participant/participants_20250305.csv`, `BEGAD_Participant/BEGAD_longitudinal_pairs.xlsx`, `BEGAD_Participant/COGDATA_20260930.csv`
 
 ## Folder tree
 
 ```
-gaze_dataset/  (204 files)
+gaze_dataset/  (205 files)
     columns.csv
-    file/  (202 files)
+    file/  (203 files)
     sessions.csv
 sound_dataset/  (127 files)
     events.csv
@@ -39,14 +39,14 @@ participants.csv
 | visit | group | sessions | gaze | audio | cogdata |
 |---|---|---|---|---|---|
 | baseline | AD | 16 | 16 | 12 | 0 |
-| baseline | CN | 102 | 101 | 45 | 102 |
+| baseline | CN | 102 | 102 | 45 | 102 |
 | baseline | MCI | 42 | 42 | 24 | 42 |
 | followup | AD | 1 | 1 | 1 | 1 |
 | followup | CN | 27 | 27 | 27 | 27 |
 | followup | MCI | 15 | 15 | 15 | 15 |
 | followup | UNKNOWN | 1 | 0 | 0 | 1 |
 
-Total sessions: 204; with gaze: 202; with audio: 124.
+Total sessions: 204; with gaze: 203; with audio: 124.
 
 ## Files and columns
 
@@ -228,7 +228,6 @@ Audio t = 0 is the recorder clock value `MediaSeq.StreamStart` (DB, type-3 row),
 
 ## Known issues
 
-- No exported gaze TSV for: BEG-214 (BEG-214 is not going to be re-exported).
 - No raw recording (follow-up not recorded) for: BEG-111; no gaze, no audio.
 - 16 AD session(s) without COGDATA scores (columns NaN): BEGAD-001, BEGAD-002, BEGAD-003, BEGAD-005, BEGAD-006, BEGAD-007, BEGAD-009, BEGAD-010, BEGAD-012, BEGAD-014, BEGAD-015, BEGAD-016 ....
 - 68 session(s) excluded from sound_dataset because the source audio is silent (raw channels peak about -88 dBFS, RMS about -100 dBFS; verified for BEG-230 by decoding the full stream): BEG-203, BEG-205, BEG-211, BEG-218, BEG-226, BEG-229, BEG-230, BEG-231, BEG-232, BEG-233, BEG-235, BEG-236, BEG-237, BEG-238, BEG-239, BEG-240, BEG-242, BEG-244, BEG-245, BEG-246, BEG-247, BEG-248, BEG-249, BEG-250, BEG-251, BEG-252, BEG-253, BEG-254, BEG-255, BEG-256 .... No WAV, no timing/event rows, has_audio = False.
@@ -246,9 +245,9 @@ Audio t = 0 is the recorder clock value `MediaSeq.StreamStart` (DB, type-3 row),
 
 | stage | level | n |
 |---|---|---|
-| gaze | warning | 2 |
+| gaze | warning | 1 |
 | metadata | info | 188 |
-| metadata | warning | 7 |
+| metadata | warning | 6 |
 | sound | info | 201 |
 | sound | warning | 91 |
 | stimuli | info | 4 |
