@@ -1,0 +1,129 @@
+name,unit,description
+session_id,,Session identifier (reference: RealTag)
+subject_id,,Subject identifier (baseline ID; equal to session_id for baseline sessions)
+visit,,baseline | followup (reference: IsFollowup 0/1)
+group,,CN | MCI | AD (UNKNOWN if not classifiable)
+group_code,,"0 = CN, 1 = MCI, 2 = AD (reference: Group)"
+age,,Age in years (COGDATA)
+sex,,"Raw code from COGDATA (0 = female, 1 = male)"
+sex_label,,female | male (from sex via config [sex.labels])
+verbal_fluency,,Cognitive/clinical score from COGDATA (see participants.csv)
+verbal_fluency_flag,,Cognitive/clinical score from COGDATA (see participants.csv)
+naming,,Cognitive/clinical score from COGDATA (see participants.csv)
+naming_flag,,Cognitive/clinical score from COGDATA (see participants.csv)
+mmse,,Cognitive/clinical score from COGDATA (see participants.csv)
+mmse_flag,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_trial1,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_trial2,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_trial3,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_total,,Cognitive/clinical score from COGDATA (see participants.csv)
+copy_fig1,,Cognitive/clinical score from COGDATA (see participants.csv)
+copy_fig2,,Cognitive/clinical score from COGDATA (see participants.csv)
+copy_fig3,,Cognitive/clinical score from COGDATA (see participants.csv)
+copy_fig4,,Cognitive/clinical score from COGDATA (see participants.csv)
+copy_total,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_delayed_recall,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_savings_pct,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_savings_flag,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_recog_yes,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_recog_no,,Cognitive/clinical score from COGDATA (see participants.csv)
+wordlist_recog_total,,Cognitive/clinical score from COGDATA (see participants.csv)
+figure_recall_1,,Cognitive/clinical score from COGDATA (see participants.csv)
+figure_recall_2,,Cognitive/clinical score from COGDATA (see participants.csv)
+figure_recall_3,,Cognitive/clinical score from COGDATA (see participants.csv)
+figure_recall_4,,Cognitive/clinical score from COGDATA (see participants.csv)
+figure_recall_5,,Cognitive/clinical score from COGDATA (see participants.csv)
+clock_drawing,,Cognitive/clinical score from COGDATA (see participants.csv)
+cdr_global,,Cognitive/clinical score from COGDATA (see participants.csv)
+cdr_memory,,Cognitive/clinical score from COGDATA (see participants.csv)
+cdr_orientation,,Cognitive/clinical score from COGDATA (see participants.csv)
+cdr_judgment,,Cognitive/clinical score from COGDATA (see participants.csv)
+cdr_community,,Cognitive/clinical score from COGDATA (see participants.csv)
+cdr_home_hobbies,,Cognitive/clinical score from COGDATA (see participants.csv)
+cdr_personal_care,,Cognitive/clinical score from COGDATA (see participants.csv)
+cdr_sob,,CDR sum of boxes from COGDATA_20260930. NOT identical to the reference column SOB: differs in 63 of 193 compared sessions (ours higher by 0.5-8) and is empty where the reference had a value in 23 sessions (16 AD + 7 others)
+task_idx,,Task number of the FIRST sample from the stimulus intervals in the DB (-1 = outside every task; 0..N-1 in time order). Reference column: Task
+task_name,,"Media name of task_idx (Instruction Element, KD_demo_highres.png, ...); empty for -1"
+end_task_idx,,Task of the LAST sample (differs from task_idx for the 17 or so events crossing a task boundary; the reference has Task per row)
+end_task_name,,Media name of end_task_idx
+event_type,,Fixation | Saccade (| Unclassified if gaze.keep_unclassified). Reference: GazeEventType
+event_index,,FixationIndex / SaccadeIndex of the export (-1 if missing); running count for Unclassified
+start_ms,ms,"RecordingTimestamp of the first usable sample (ms since Recording.Start). Reference: RecordingTimestamp, row Final=False"
+end_ms,ms,"RecordingTimestamp of the last usable sample. Reference: RecordingTimestamp, row Final=True. The last event of each reference session has only its first row (cut short); ours has the full end time"
+duration_ms,ms,GazeEventDuration of the export (Tobii). Reference: GazeEventDuration
+fix_x_mcs,px,FixationPointX (MCSpx) of the event; empty for saccades and outside media. Reference: FixationPointX (MCSpx)
+fix_y_mcs,px,FixationPointY (MCSpx)
+has_nulls,,has_nulls_start or has_nulls_end
+has_nulls_start,,Reference HasNulls of the first row: FixationPoint X/Y or any GazePoint*/StrictAverage*/EyePos*/Distance*/Pupil*/Validity* value of the first usable sample is empty (reproduces the reference on 100% of rows in 4 sessions)
+has_nulls_end,,"Same for the last usable sample. Residual: differs from the reference HasNulls on 8 early fixations in 5 sessions (BEG-225, BEGMCI-001, BEGMCI-018, BEG-114, BEG-144)"
+amplitude_deg,deg,"Saccade rows: visual angle between first and last usable sample (mm gaze point of valid eyes, from the mean eye position of both samples)"
+absolute_direction_deg,deg,"Saccade rows: direction first -> last sample in [0, 360), screen y DOWN: 0 = right, 90 = down, 180 = left, 270 = up"
+relative_direction_deg,deg,Saccade rows: (absolute direction - previous saccade's absolute direction) mod 360
+saccadic_amplitude,deg,Fixation rows (mirrors reference SaccadicAmplitude = Tobii: the saccade leading to this fixation): angle between the previous fixation's centroid and this fixation's centroid (mean mm gaze of usable samples) seen from the mean eye position; empty for the first fixation
+absolute_saccadic_direction,deg,"Fixation rows (reference AbsoluteSaccadicDirection): direction previous -> this fixation centroid in [0, 360), y down"
+relative_saccadic_direction,deg,Fixation rows (reference RelativeSaccadicDirection): (absolute direction - the previous fixation's absolute direction) mod 360
+start_media_name,,"MediaName of the first usable sample, verbatim (reference column MediaName, row Final=False)"
+end_media_name,,"MediaName of the last usable sample, verbatim (reference row Final=True)"
+start_media_pos_x_adcs_px,,"MediaPosX (ADCSpx) of the first usable sample, verbatim (reference column MediaPosX (ADCSpx), row Final=False)"
+end_media_pos_x_adcs_px,,"MediaPosX (ADCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_media_pos_y_adcs_px,,"MediaPosY (ADCSpx) of the first usable sample, verbatim (reference column MediaPosY (ADCSpx), row Final=False)"
+end_media_pos_y_adcs_px,,"MediaPosY (ADCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_media_width,,"MediaWidth of the first usable sample, verbatim (reference column MediaWidth, row Final=False)"
+end_media_width,,"MediaWidth of the last usable sample, verbatim (reference row Final=True)"
+start_media_height,,"MediaHeight of the first usable sample, verbatim (reference column MediaHeight, row Final=False)"
+end_media_height,,"MediaHeight of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_index,,"GazePointIndex of the first usable sample, verbatim (reference column GazePointIndex, row Final=False)"
+end_gaze_point_index,,"GazePointIndex of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_left_x_adcs_px,,"GazePointLeftX (ADCSpx) of the first usable sample, verbatim (reference column GazePointLeftX (ADCSpx), row Final=False)"
+end_gaze_point_left_x_adcs_px,,"GazePointLeftX (ADCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_left_y_adcs_px,,"GazePointLeftY (ADCSpx) of the first usable sample, verbatim (reference column GazePointLeftY (ADCSpx), row Final=False)"
+end_gaze_point_left_y_adcs_px,,"GazePointLeftY (ADCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_right_x_adcs_px,,"GazePointRightX (ADCSpx) of the first usable sample, verbatim (reference column GazePointRightX (ADCSpx), row Final=False)"
+end_gaze_point_right_x_adcs_px,,"GazePointRightX (ADCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_right_y_adcs_px,,"GazePointRightY (ADCSpx) of the first usable sample, verbatim (reference column GazePointRightY (ADCSpx), row Final=False)"
+end_gaze_point_right_y_adcs_px,,"GazePointRightY (ADCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_x_adcs_px,,"GazePointX (ADCSpx) of the first usable sample, verbatim (reference column GazePointX (ADCSpx), row Final=False)"
+end_gaze_point_x_adcs_px,,"GazePointX (ADCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_y_adcs_px,,"GazePointY (ADCSpx) of the first usable sample, verbatim (reference column GazePointY (ADCSpx), row Final=False)"
+end_gaze_point_y_adcs_px,,"GazePointY (ADCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_x_mcs_px,,"GazePointX (MCSpx) of the first usable sample, verbatim (reference column GazePointX (MCSpx), row Final=False)"
+end_gaze_point_x_mcs_px,,"GazePointX (MCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_y_mcs_px,,"GazePointY (MCSpx) of the first usable sample, verbatim (reference column GazePointY (MCSpx), row Final=False)"
+end_gaze_point_y_mcs_px,,"GazePointY (MCSpx) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_left_x_adcs_mm,,"GazePointLeftX (ADCSmm) of the first usable sample, verbatim (reference column GazePointLeftX (ADCSmm), row Final=False)"
+end_gaze_point_left_x_adcs_mm,,"GazePointLeftX (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_left_y_adcs_mm,,"GazePointLeftY (ADCSmm) of the first usable sample, verbatim (reference column GazePointLeftY (ADCSmm), row Final=False)"
+end_gaze_point_left_y_adcs_mm,,"GazePointLeftY (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_right_x_adcs_mm,,"GazePointRightX (ADCSmm) of the first usable sample, verbatim (reference column GazePointRightX (ADCSmm), row Final=False)"
+end_gaze_point_right_x_adcs_mm,,"GazePointRightX (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_gaze_point_right_y_adcs_mm,,"GazePointRightY (ADCSmm) of the first usable sample, verbatim (reference column GazePointRightY (ADCSmm), row Final=False)"
+end_gaze_point_right_y_adcs_mm,,"GazePointRightY (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_strict_average_gaze_point_x_adcs_mm,,"StrictAverageGazePointX (ADCSmm) of the first usable sample, verbatim (reference column StrictAverageGazePointX (ADCSmm), row Final=False)"
+end_strict_average_gaze_point_x_adcs_mm,,"StrictAverageGazePointX (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_strict_average_gaze_point_y_adcs_mm,,"StrictAverageGazePointY (ADCSmm) of the first usable sample, verbatim (reference column StrictAverageGazePointY (ADCSmm), row Final=False)"
+end_strict_average_gaze_point_y_adcs_mm,,"StrictAverageGazePointY (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_eye_pos_left_x_adcs_mm,,"EyePosLeftX (ADCSmm) of the first usable sample, verbatim (reference column EyePosLeftX (ADCSmm), row Final=False)"
+end_eye_pos_left_x_adcs_mm,,"EyePosLeftX (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_eye_pos_left_y_adcs_mm,,"EyePosLeftY (ADCSmm) of the first usable sample, verbatim (reference column EyePosLeftY (ADCSmm), row Final=False)"
+end_eye_pos_left_y_adcs_mm,,"EyePosLeftY (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_eye_pos_left_z_adcs_mm,,"EyePosLeftZ (ADCSmm) of the first usable sample, verbatim (reference column EyePosLeftZ (ADCSmm), row Final=False)"
+end_eye_pos_left_z_adcs_mm,,"EyePosLeftZ (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_eye_pos_right_x_adcs_mm,,"EyePosRightX (ADCSmm) of the first usable sample, verbatim (reference column EyePosRightX (ADCSmm), row Final=False)"
+end_eye_pos_right_x_adcs_mm,,"EyePosRightX (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_eye_pos_right_y_adcs_mm,,"EyePosRightY (ADCSmm) of the first usable sample, verbatim (reference column EyePosRightY (ADCSmm), row Final=False)"
+end_eye_pos_right_y_adcs_mm,,"EyePosRightY (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_eye_pos_right_z_adcs_mm,,"EyePosRightZ (ADCSmm) of the first usable sample, verbatim (reference column EyePosRightZ (ADCSmm), row Final=False)"
+end_eye_pos_right_z_adcs_mm,,"EyePosRightZ (ADCSmm) of the last usable sample, verbatim (reference row Final=True)"
+start_distance_left,,"DistanceLeft of the first usable sample, verbatim (reference column DistanceLeft, row Final=False)"
+end_distance_left,,"DistanceLeft of the last usable sample, verbatim (reference row Final=True)"
+start_distance_right,,"DistanceRight of the first usable sample, verbatim (reference column DistanceRight, row Final=False)"
+end_distance_right,,"DistanceRight of the last usable sample, verbatim (reference row Final=True)"
+start_pupil_left,,"PupilLeft of the first usable sample, verbatim (reference column PupilLeft, row Final=False)"
+end_pupil_left,,"PupilLeft of the last usable sample, verbatim (reference row Final=True)"
+start_pupil_right,,"PupilRight of the first usable sample, verbatim (reference column PupilRight, row Final=False)"
+end_pupil_right,,"PupilRight of the last usable sample, verbatim (reference row Final=True)"
+start_validity_left,,"ValidityLeft of the first usable sample, verbatim (reference column ValidityLeft, row Final=False)"
+end_validity_left,,"ValidityLeft of the last usable sample, verbatim (reference row Final=True)"
+start_validity_right,,"ValidityRight of the first usable sample, verbatim (reference column ValidityRight, row Final=False)"
+end_validity_right,,"ValidityRight of the last usable sample, verbatim (reference row Final=True)"
+(not included),,Reference PupilLeftBaseline/PupilRightBaseline: not reproducible (see README); RecordingDuration: see gaze_dataset/sessions.csv

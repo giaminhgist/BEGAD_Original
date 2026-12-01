@@ -1,0 +1,9 @@
+media_name,file,width,height,pos_x,pos_y,file_width_px,file_height_px
+Instruction Element,,1920,1080,0,0,,
+Instruction Element 2,,1920,1080,0,0,,
+KD_1_highres.png,KD_1_highres.png,746,566,587,257,746.0,566.0
+KD_2_highres.png,KD_2_highres.png,744,525,588,278,744.0,525.0
+KD_3_highres.png,KD_3_highres.png,737,508,592,286,737.0,508.0
+KD_demo_highres.png,KD_demo_highres.png,748,564,586,258,748.0,564.0
+lukeminen_1.png,lukeminen_1.png,918,917,501,82,918.0,917.0
+lukeminen_harj.png,lukeminen_harj.png,950,417,485,332,950.0,417.0

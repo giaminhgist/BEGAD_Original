@@ -1,0 +1,45 @@
+followup_id,baseline_id,group_baseline,group_followup,converter,used_in_analysis,reading_at_both_visits,has_gaze_baseline,has_gaze_followup,comment
+BEG-101,BEGCO-001,CN,CN,False,True,True,True,True,
+BEG-102,BEGCO-002,CN,CN,False,True,True,True,True,
+BEG-103,BEGCO-003,CN,MCI,True,True,True,True,True,Converter. Clinical file lists the follow-up under a later ID (BEGMCI-023); the baseline recording is BEGCO-003.
+BEG-106,BEGCO-006,CN,CN,False,True,False,True,True,Reading failed the quality check at both visits; King-Devick is fine. Two baseline recordings; the February 2019 one is used.
+BEG-108,BEGCO-009,CN,CN,False,True,True,True,True,
+BEG-109,BEGCO-010,CN,CN,False,True,True,True,True,
+BEG-110,BEGCO-011,CN,CN,False,True,True,True,True,
+BEG-111,BEGCO-012,CN,UNKNOWN,,False,,True,False,Not used: no follow-up eye-tracking recording.
+BEG-112,BEGCO-013,CN,CN,False,True,True,True,True,
+BEG-113,BEGCO-014,CN,CN,False,True,True,True,True,
+BEG-114,BEGCO-015,CN,CN,False,True,True,True,True,
+BEG-115,BEGCO-016,CN,CN,False,True,True,True,True,
+BEG-116,BEGCO-017,CN,CN,False,True,True,True,True,
+BEG-117,BEGCO-018,CN,CN,False,False,,True,True,Not used: follow-up recording 25% valid samples (60% needed).
+BEG-118,BEGCO-019,CN,CN,False,True,True,True,True,
+BEG-120,BEGCO-021,CN,MCI,True,True,True,True,True,Converter. Clinical file lists the follow-up under a later ID (BEGMCI-022); the baseline recording is BEGCO-021.
+BEG-121,BEGCO-022,CN,CN,False,True,True,True,True,
+BEG-122,BEGCO-023,CN,CN,False,True,True,True,True,
+BEG-123,BEGCO-024,CN,CN,False,True,True,True,True,
+BEG-124,BEGCO-025,CN,CN,False,True,True,True,True,
+BEG-125,BEGCO-027,CN,CN,False,True,True,True,True,
+BEG-126,BEGCO-028,CN,CN,False,True,True,True,True,
+BEG-127,BEGCO-029,CN,CN,False,True,False,True,True,Reading failed the quality check at baseline; King-Devick is fine.
+BEG-129,BEGCO-031,CN,MCI,True,True,False,True,True,Converter. Clinical file lists the follow-up under a later ID (BEGMCI-024); the baseline recording is BEGCO-031. Reading failed the quality check at baseline; King-Devick is fine.
+BEG-130,BEGCO-032,CN,CN,False,True,True,True,True,
+BEG-131,BEGCO-033,CN,CN,False,True,True,True,True,
+BEG-132,BEGCO-035,CN,CN,False,True,True,True,True,
+BEG-133,BEGCO-036,CN,CN,False,True,False,True,True,Reading failed the quality check at follow-up; King-Devick is fine.
+BEG-134,BEGCO-037,CN,CN,False,True,True,True,True,
+BEG-135,BEGCO-038,CN,CN,False,True,True,True,True,
+BEG-137,BEGCO-040,CN,CN,False,False,,True,True,Not used: follow-up recording 54% valid samples (60% needed).
+BEG-139,BEGMCI-002,MCI,MCI,False,True,True,True,True,
+BEG-140,BEGMCI-003,MCI,MCI,False,False,,True,True,"Not used: poor at both visits (baseline 40%, follow-up 51% valid)."
+BEG-142,BEGMCI-005,MCI,MCI,False,True,True,True,True,
+BEG-143,BEGMCI-006,MCI,MCI,False,True,True,True,True,
+BEG-144,BEGMCI-007,MCI,MCI,False,True,True,True,True,
+BEG-146,BEGMCI-009,MCI,MCI,False,True,False,True,True,Reading failed the quality check at follow-up; King-Devick is fine.
+BEG-148,BEGMCI-012,MCI,MCI,False,True,True,True,True,
+BEG-149,BEGMCI-013,MCI,AD,True,True,True,True,True,Converter. Clinical file lists the follow-up under a later ID (BEGAD-022); the baseline recording is BEGMCI-013.
+BEG-150,BEGMCI-014,MCI,MCI,False,True,True,True,True,
+BEG-152,BEGMCI-016,MCI,MCI,False,True,True,True,True,
+BEG-153,BEGMCI-017,MCI,MCI,False,True,True,True,True,
+BEG-154,BEGMCI-018,MCI,MCI,False,False,,True,True,Not used: follow-up recording 35% valid samples (60% needed).
+BEG-157,BEGMCI-021,MCI,MCI,False,True,True,True,True,
