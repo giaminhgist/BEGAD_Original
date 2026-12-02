@@ -23,6 +23,6 @@ __pycache__/
 # Agent-Army project memory / run logs (local only)
 .agent-army/
 
-# Raw and clinical input data (never commit)
+# Raw input data (never commit)
 BEGAD_Raw/
-datasets/original_dataset/
+

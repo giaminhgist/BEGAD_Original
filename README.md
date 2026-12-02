@@ -52,7 +52,7 @@ BEGAD_Original/
     └── IMAGE/*.png                 # ảnh kích thích (tên GUID)
 ```
 
-Code chỉ đọc dữ liệu đầu vào, không bao giờ ghi vào `BEGAD_Raw/` hay `datasets/original_dataset/`. Hai thư mục này đã nằm trong `.gitignore` và **không được commit**.
+Code chỉ đọc dữ liệu đầu vào, không bao giờ ghi vào `BEGAD_Raw/` hay `datasets/original_dataset/`. `BEGAD_Raw/` nằm trong `.gitignore` và **không được commit**; `datasets/original_dataset/` (bộ tham chiếu + bảng người tham gia) được commit cùng repo.
 
 Lưu ý khi export TSV từ Tobii Studio: bật đủ các cột dùng trong `gaze_dataset/columns.csv`, gồm RecordingTimestamp, MediaName, FixationIndex, SaccadeIndex, GazeEventType, GazeEventDuration, FixationPoint, GazePoint*, EyePos*, Distance*, Pupil* và Validity*.
 

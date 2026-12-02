@@ -28,7 +28,7 @@ BEGAD_Original/
     └── preprocessed/preprocess.py
 ```
 
-- `BEGAD_Raw/` và `datasets/original_dataset/` nằm trong `.gitignore` và **không được commit** (dữ liệu thô + dữ liệu clinical/tham chiếu).
+- `BEGAD_Raw/` nằm trong `.gitignore` và **không được commit** (dữ liệu thô). `datasets/original_dataset/` được commit cùng repo (bộ tham chiếu + bảng người tham gia).
 - `datasets/BEGAD_Dataset/` là output của builder; `datasets/preprocessed_dataset/` là output của preprocessor.
 - Thư mục `BEGAD_Participant/` cũ đã bị bỏ; ba file participants/pairs/COGDATA hiện nằm trong `datasets/original_dataset/`.
 
@@ -73,7 +73,7 @@ Khi chạy trên folder raw mới, copy `config.toml` thành `config_<ten>.toml`
 - **`tsv_prefix` không ảnh hưởng gì.** Code đọc mọi `*.tsv` trong `tsv_dir`, lấy `RecordingName` và `RecordingDuration` ở dòng dữ liệu đầu tiên của file, rồi ghép với recording trong database có cùng tên và thời lượng chênh nhau tối đa `match_tolerance_ms`. Vì vậy đổi tên file TSV không làm hỏng việc ghép. Ngược lại, file nào thiếu hai cột trên sẽ không ghép được.
 - `reference_dir` chỉ được **test** dùng để so sánh; builder không đọc thư mục này. Đặt một đường dẫn không tồn tại (ví dụ `"none"`) để bỏ qua các test tích hợp. Nếu là đường dẫn tương đối, test resolve theo thư mục chứa config.
 - Hiện **không có tuỳ chọn để bỏ hẳn** file pairs hay COGDATA. Nếu dataset mới không có follow-up, tạo một file xlsx chỉ có dòng tiêu đề với đúng các cột khai báo trong `[pairs] columns`. Nếu không có điểm nhận thức, tạo một CSV có cột ID, cột tag và các cột trong `[cogdata.columns]` nhưng không có dòng dữ liệu nào; khi đó mọi cột điểm sẽ là NaN.
-- `BEGAD_Raw/` và `datasets/original_dataset/` đã nằm trong `.gitignore`: đây là dữ liệu thô/clinical, không commit.
+- `BEGAD_Raw/` đã nằm trong `.gitignore`: dữ liệu thô, không commit. `datasets/original_dataset/` được commit cùng repo.
 
 ## A.2. `[ids]`: prefix và cách nhận diện ID (quan trọng nhất)
 
