@@ -25,4 +25,4 @@ __pycache__/
 
 # Raw and clinical input data (never commit)
 BEGAD_Raw/
-# BEGAD_Participant/
+datasets/original_dataset/

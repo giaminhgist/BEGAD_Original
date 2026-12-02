@@ -1,45 +1,83 @@
-# Hướng dẫn sửa `config.toml`
+# Hướng dẫn cấu hình BEGAD_Original
 
-Tài liệu này giải thích từng mục trong `config.toml` và cách sửa chúng khi chạy builder trên một folder dữ liệu raw mới. Phần quan trọng nhất là **prefix và ID** (mục 2), vì nếu sai ở đây thì các phiên không tìm được recording, hoặc bị ghép nhầm recording.
+Repo dùng **một file config chung**: `config.toml` ở gốc project.
+
+| Phần | Code | Vai trò |
+|---|---|---|
+| Phần A: các bảng cấp cao nhất (`[paths]`, `[ids]`, `[gaze]`, …) | `src/begad_original/build_dataset.py` | Dựng `datasets/BEGAD_Dataset/` từ dữ liệu Tobii Studio thô |
+| Phần B: bảng `[preprocess]` | `src/preprocessed/preprocess.py` | Lọc event gaze thành `datasets/preprocessed_dataset/` |
+
+Mọi đường dẫn tương đối trong cả hai phần đều được tính từ **thư mục chứa `config.toml`**. Hai bước độc lập: builder tạo input cho preprocessor, nhưng preprocessor chỉ đọc dữ liệu đã có trong `datasets/BEGAD_Dataset/` và `datasets/original_dataset/`.
+
+## Cấu trúc project hiện tại
+
+```
+BEGAD_Original/
+├── config.toml                     # config chung: Phần A + [preprocess]
+├── datasets/
+│   ├── BEGAD_Dataset/              # builder tạo ra
+│   ├── original_dataset/           # chỉ đọc: tham chiếu + bảng người tham gia
+│   │   ├── 20250305/BEGAD_ETRA25_<id>.csv
+│   │   ├── participants_20250305.csv
+│   │   ├── BEGAD_longitudinal_pairs.xlsx
+│   │   └── COGDATA_20260930.csv
+│   └── preprocessed_dataset/       # preprocessor tạo ra
+├── BEGAD_Raw/                      # project Tobii Studio gốc (chỉ đọc)
+└── src/
+    ├── begad_original/build_dataset.py
+    └── preprocessed/preprocess.py
+```
+
+- `BEGAD_Raw/` và `datasets/original_dataset/` nằm trong `.gitignore` và **không được commit** (dữ liệu thô + dữ liệu clinical/tham chiếu).
+- `datasets/BEGAD_Dataset/` là output của builder; `datasets/preprocessed_dataset/` là output của preprocessor.
+- Thư mục `BEGAD_Participant/` cũ đã bị bỏ; ba file participants/pairs/COGDATA hiện nằm trong `datasets/original_dataset/`.
+
+---
+
+# Phần A — Các bảng builder trong `config.toml`
+
+Tài liệu này giải thích từng mục trong `config.toml` và cách sửa chúng khi chạy builder trên một folder dữ liệu raw mới. Phần quan trọng nhất là **prefix và ID** (mục A.2), vì nếu sai ở đây thì các phiên không tìm được recording, hoặc bị ghép nhầm recording.
 
 Quy trình chung khi đổi dataset:
 
 1. Copy `config.toml` thành `config_<ten>.toml`.
-2. Sửa `[paths]` (mục 1).
-3. Xem trước các ID mà code đọc ra từ tên recording (mục 2.5) rồi chỉnh `[ids]`.
-4. Chạy bước metadata và đọc `build_report.csv` (mục 9).
-5. Thêm `[recording_overrides]` hoặc alias cho những trường hợp còn lại (mục 3).
+2. Sửa `[paths]` (mục A.1).
+3. Xem trước các ID mà code đọc ra từ tên recording (mục A.2.5) rồi chỉnh `[ids]`.
+4. Chạy bước metadata và đọc `build_report.csv` (mục A.9).
+5. Thêm `[recording_overrides]` hoặc alias cho những trường hợp còn lại (mục A.3).
 6. Build đầy đủ.
 
----
+## A.1. `[paths]`: đường dẫn
 
-## 1. `[paths]`: đường dẫn
+Config hiện tại:
 
 ```toml
 [paths]
-db = "NEW_Raw/database.db3"              # SQLite của Tobii Studio
-tsv_dir = "NEW_Raw/exported_data"        # thư mục chứa *.tsv export
-tsv_prefix = "Proj_Test_"                # chỉ để ghi chú, code không dùng (xem bên dưới)
-sounds_dir = "NEW_Raw/Sounds"            # *.asf
-images_dir = "NEW_Raw/IMAGE"             # *.png của stimulus
-participants_csv = "NEW_Participant/participants.csv"
-pairs_xlsx = "NEW_Participant/pairs.xlsx"
-cogdata_csv = "NEW_Participant/COGDATA.csv"
-out_dir = "NEW_Dataset"
-reference_dir = "none"                   # không có bộ tham chiếu → các test so sánh tự skip
+db = "BEGAD_Raw/database.db3"            # SQLite của Tobii Studio
+tsv_dir = "BEGAD_Raw/exported_data"      # thư mục chứa *.tsv export
+tsv_prefix = "King_devick_20190208_KD_"  # chỉ để ghi chú, code không dùng (xem bên dưới)
+sounds_dir = "BEGAD_Raw/Sounds"          # *.asf
+images_dir = "BEGAD_Raw/IMAGE"           # *.png của stimulus
+participants_csv = "datasets/original_dataset/participants_20250305.csv"
+pairs_xlsx = "datasets/original_dataset/BEGAD_longitudinal_pairs.xlsx"
+cogdata_csv = "datasets/original_dataset/COGDATA_20260930.csv"
+out_dir = "datasets/BEGAD_Dataset"
+reference_dir = "datasets/original_dataset/20250305"   # chỉ dùng cho test
 reference_pattern = "BEGAD_ETRA25_{session_id}.csv"
 ```
 
-- Mọi đường dẫn tương đối được tính từ **thư mục chứa file config**, không phải thư mục bạn đang đứng khi chạy lệnh.
-- `tsv_dir` và `out_dir` nên nằm bên trong thư mục chứa config. Code ghi đường dẫn TSV dưới dạng tương đối so với thư mục đó, nên một `tsv_dir` tuyệt đối nằm ngoài sẽ gây lỗi.
+Khi chạy trên folder raw mới, copy `config.toml` thành `config_<ten>.toml` rồi thay các giá trị trên (ví dụ `BEGAD_Raw/` → `NEW_Raw/`, `datasets/original_dataset/` → `NEW_Participant/`, `datasets/BEGAD_Dataset` → `NEW_Dataset`).
+
+- Mọi đường dẫn tương đối được tính từ **thư mục chứa file config**, không phải thư mục bạn đang đứng khi chạy lệnh. Đường dẫn tuyệt đối cũng được chấp nhận. `[preprocess.paths]` dùng cùng quy ước này.
+- `tsv_dir` có thể nằm ngoài thư mục chứa config. Đường dẫn TSV được ghi vào `participants.csv` dưới dạng tương đối so với thư mục config (có thể chứa `../`) và được đọc lại đúng như vậy.
 - **`tsv_prefix` không ảnh hưởng gì.** Code đọc mọi `*.tsv` trong `tsv_dir`, lấy `RecordingName` và `RecordingDuration` ở dòng dữ liệu đầu tiên của file, rồi ghép với recording trong database có cùng tên và thời lượng chênh nhau tối đa `match_tolerance_ms`. Vì vậy đổi tên file TSV không làm hỏng việc ghép. Ngược lại, file nào thiếu hai cột trên sẽ không ghép được.
+- `reference_dir` chỉ được **test** dùng để so sánh; builder không đọc thư mục này. Đặt một đường dẫn không tồn tại (ví dụ `"none"`) để bỏ qua các test tích hợp. Nếu là đường dẫn tương đối, test resolve theo thư mục chứa config.
 - Hiện **không có tuỳ chọn để bỏ hẳn** file pairs hay COGDATA. Nếu dataset mới không có follow-up, tạo một file xlsx chỉ có dòng tiêu đề với đúng các cột khai báo trong `[pairs] columns`. Nếu không có điểm nhận thức, tạo một CSV có cột ID, cột tag và các cột trong `[cogdata.columns]` nhưng không có dòng dữ liệu nào; khi đó mọi cột điểm sẽ là NaN.
+- `BEGAD_Raw/` và `datasets/original_dataset/` đã nằm trong `.gitignore`: đây là dữ liệu thô/clinical, không commit.
 
----
+## A.2. `[ids]`: prefix và cách nhận diện ID (quan trọng nhất)
 
-## 2. `[ids]`: prefix và cách nhận diện ID (quan trọng nhất)
-
-### 2.1. Code nhận diện ID như thế nào
+### A.2.1. Code nhận diện ID như thế nào
 
 Mỗi **tên recording** trong database và mỗi **ID người tham gia** (trong participants CSV và file pairs) đều đi qua cùng một hàm `parse_name`. Hàm này rút ra một **khoá** gồm hai phần, `(PREFIX, số)`:
 
@@ -65,7 +103,7 @@ Ví dụ với config BEGAD hiện tại (kết quả lấy từ chính hàm `pa
 | `BEG 27.7.2018 LP` | không có khoá (số đứng trước `.` nên bị coi là ngày) | |
 | `NPH-007`, `testi003`, `Rec 01` | không có khoá (không bắt đầu bằng `BEG` hoặc không có số) | |
 
-### 2.2. `name_regex` và `default_prefix`
+### A.2.2. `name_regex` và `default_prefix`
 
 ```toml
 name_regex = '^(BEG[A-Za-z]*)?[\s-]*(\d+)(?![\d./])(.*)$'
@@ -103,7 +141,7 @@ Các thành phần của regex:
 
 Lưu ý về `default_prefix`: tên chỉ có số như `101` được hiểu là `default_prefix` + số. Vì thế recording `101` sẽ khớp với ID `BEG-101`. Nếu dataset mới có những tên chỉ có số mà **không** phải người tham gia (ví dụ số thứ tự lần test), các recording đó sẽ bị ghép nhầm vào người có cùng số. Khi đó hãy đổi regex để bắt buộc phải có prefix (bỏ dấu `?` sau nhóm 1), hoặc chỉ định tay bằng `[recording_overrides]`.
 
-### 2.3. `[ids.prefix_alias]`
+### A.2.3. `[ids.prefix_alias]`
 
 ```toml
 [ids.prefix_alias]
@@ -117,7 +155,7 @@ Bảng này dùng khi **cùng một người** được viết với prefix khá
 - `session_id` trong đầu ra vẫn giữ nguyên ID gốc của file participants (ví dụ `BEGAD-001`). Alias chỉ dùng để tìm recording.
 - Có thể khai báo nhiều cặp, ví dụ `{ CTRL = "CO", PAT = "MCI" }`. Bảng này **không đổi chuỗi**: alias A → B và B → C không tạo thành A → C.
 
-### 2.4. `listed_prefixes` và `second_visit_regex`
+### A.2.4. `listed_prefixes` và `second_visit_regex`
 
 ```toml
 listed_prefixes = ["BEG", "BEGCO", "BEGMCI", "BEGAT"]
@@ -139,7 +177,7 @@ second_visit_regex = '(?:^|[\s_,\-])II(?![A-Za-z0-9])'
 
   Nếu dataset không phân biệt lần đo thứ hai qua tên recording, đặt một regex không bao giờ khớp: `second_visit_regex = '(?!)'`.
 
-### 2.5. Xem trước khoá của mọi recording trước khi build
+### A.2.5. Xem trước khoá của mọi recording trước khi build
 
 Chạy lệnh sau, thay `config_<ten>.toml` bằng file config của bạn. Lệnh chỉ đọc dữ liệu, không ghi gì:
 
@@ -156,7 +194,7 @@ print(rec[["name", "key", "is_second_visit", "duration_ms", "has_gaze"]].to_stri
 EOF
 ```
 
-Với BEGAD, lệnh cho 199 `BEG`, 44 `BEGCO`, 23 `BEGAT`, 20 `BEGMCI`, 4 `BEGNPH` và 55 recording không có khoá. Mục cần soát kỹ là danh sách tên **không có khoá**. Trong đó có thể có người thật. Ví dụ `BEGMCI 1.8.2018 SK` thực ra là BEGMCI-005, nhưng tên không có số nên phải chỉ định tay bằng override (mục 3).
+Với BEGAD, lệnh cho 199 `BEG`, 44 `BEGCO`, 23 `BEGAT`, 20 `BEGMCI`, 4 `BEGNPH` và 55 recording không có khoá. Mục cần soát kỹ là danh sách tên **không có khoá**. Trong đó có thể có người thật. Ví dụ `BEGMCI 1.8.2018 SK` thực ra là BEGMCI-005, nhưng tên không có số nên phải chỉ định tay bằng override (mục A.3).
 
 Có thể kiểm tra từng tên một bằng:
 
@@ -164,9 +202,7 @@ Có thể kiểm tra từng tên một bằng:
 uv run python -c "import sys; sys.path.insert(0,'src'); from begad_original.build_dataset import load_config, parse_name; c=load_config('config_<ten>.toml'); print(parse_name('ABC-012 II', c))"
 ```
 
----
-
-## 3. `[resolution]` và `[recording_overrides]`: một người có nhiều recording
+## A.3. `[resolution]` và `[recording_overrides]`: một người có nhiều recording
 
 ```toml
 [resolution]
@@ -194,7 +230,7 @@ Khi quy tắc mặc định chọn sai, chỉ định tay bằng override. **Kho
 
 | Trường | Ý nghĩa |
 |---|---|
-| `name` | Tên recording trong database (cột Name), viết đúng từng ký tự. Lấy từ lệnh ở mục 2.5 hoặc từ `build_report.csv`. |
+| `name` | Tên recording trong database (cột Name), viết đúng từng ký tự. Lấy từ lệnh ở mục A.2.5 hoặc từ `build_report.csv`. |
 | `duration_ms` | Chỉ cần khi có nhiều recording **cùng tên**. Override phải khớp đúng 1 recording, sai số theo `match_tolerance_ms`. |
 | `key_mismatch_ok = true` | Cho phép recording có khoá khác khoá của phiên, hoặc không có khoá. |
 | `allow_short = true` | Cho phép recording ngắn hơn `min_duration_s`. |
@@ -204,11 +240,11 @@ Nếu override không khớp đúng 1 recording hoặc không qua các kiểm tr
 
 Một recording không bao giờ được gán cho hai phiên. Nếu xảy ra, phiên xử lý sau bị bỏ trống và report có dòng `error ... already assigned to ...`.
 
----
+## A.4. Các file người tham gia
 
-## 4. Các file người tham gia
+Với BEGAD hiện tại, ba file dưới đây nằm trong `datasets/original_dataset/` (xem `[paths]` ở A.1). Thư mục `BEGAD_Participant/` cũ đã bị bỏ.
 
-### 4.1. `[participants]`
+### A.4.1. `[participants]`
 
 ```toml
 [participants]
@@ -218,7 +254,7 @@ group_col = "group_label"     # cột nhãn nhóm
 
 Mỗi dòng trong file là một phiên baseline, với `used_in_analysis = True`.
 
-### 4.2. `[pairs] columns`: file cặp baseline ↔ follow-up
+### A.4.2. `[pairs] columns`: file cặp baseline ↔ follow-up
 
 Phía trái là tên cột trong file xlsx, phía phải là tên nội bộ. **Không được đổi tên nội bộ**, chỉ sửa phía trái cho khớp file của bạn:
 
@@ -235,7 +271,7 @@ columns = { "Follow-up ID" = "followup_id", "Baseline ID" = "baseline_id",
 - `used_in_analysis` chỉ đúng khi ô ghi `yes` (không phân biệt hoa thường).
 - Code chỉ đọc **sheet đầu tiên** của file xlsx.
 
-### 4.3. `[groups]`
+### A.4.3. `[groups]`
 
 ```toml
 [groups]
@@ -249,7 +285,7 @@ codes = { CN = 0, MCI = 1, AD = 2 }
 
 Ví dụ thêm nhóm NPH: `label_map = { ..., NPH = "NPH" }` và `codes = { CN = 0, MCI = 1, AD = 2, NPH = 3 }`. Lưu ý là với cách đánh mã này, một người chuyển từ AD sang NPH cũng bị tính là converter.
 
-### 4.4. `[cogdata]`: điểm nhận thức
+### A.4.4. `[cogdata]`: điểm nhận thức
 
 ```toml
 [cogdata]
@@ -273,7 +309,7 @@ tag_col = "OriginalTag"       # cột chứa ID cũ (dùng cho alias); nếu fil
 
 **Đổi bộ test nhận thức thì phải sửa cả hai nơi:** `[cogdata.columns]` và `[gaze] meta_columns`, là danh sách cột metadata được chép vào mỗi file gaze. Một tên cột có trong `meta_columns` mà không có trong `participants.csv` sẽ **không gây lỗi**, nhưng cột đó toàn NaN trong mọi file gaze. Vì không có gì báo hiệu, hãy tự kiểm tra lại tên cột.
 
-### 4.5. `[sex]`
+### A.4.5. `[sex]`
 
 ```toml
 [sex]
@@ -282,9 +318,7 @@ labels = { "0" = "female", "1" = "male" }
 
 Khoá là mã viết dưới dạng chuỗi. Mã không có trong bảng sẽ cho `sex_label` = NaN.
 
----
-
-## 5. `[tasks]`: các stimulus của paradigm
+## A.5. `[tasks]`: các stimulus của paradigm
 
 ```toml
 [tasks]
@@ -300,9 +334,7 @@ expected_names = ["Instruction Element", "KD_demo_highres.png", ...]
   ```
   (`3` = audio, `7` = một luồng khác không có file đi kèm. Không đưa hai loại này vào `media_types`.)
 
----
-
-## 6. `[gaze]`
+## A.6. `[gaze]`
 
 | Khoá | Mặc định | Khi nào sửa |
 |---|---|---|
@@ -314,11 +346,9 @@ expected_names = ["Instruction Element", "KD_demo_highres.png", ...]
 | `minor_eye_fraction` | `0.05` | Khi tính tâm fixation, bỏ qua mắt có ít hơn tỉ lệ này số mẫu so với mắt kia. Mục đích là loại các mẫu nhiễu đơn lẻ. |
 | `centroid_fallback_valid_max` | `1` | Ngưỡng Validity dự phòng cho tâm fixation, dùng khi không có mẫu nào đạt `sample_valid_max`. |
 | `task_mismatch_warn` | `0.01` | Ghi cảnh báo khi các interval task trong database lệch với cột MediaName của TSV ở nhiều hơn tỉ lệ mẫu này. |
-| `meta_columns` | | Các cột metadata chép vào mỗi file gaze. Xem mục 4.4. |
+| `meta_columns` | | Các cột metadata chép vào mỗi file gaze. Xem mục A.4.4. |
 
----
-
-## 7. `[sound]`
+## A.7. `[sound]`
 
 | Khoá | Mặc định | Ý nghĩa |
 |---|---|---|
@@ -338,9 +368,7 @@ expected_names = ["Instruction Element", "KD_demo_highres.png", ...]
 
 Với dữ liệu mới, kiểm tra các ngưỡng loại audio bằng cách xem cột mức âm trong `sound_dataset/sessions.csv` sau khi chạy thử. Các phiên dùng được và các phiên im lặng thường cách nhau rất xa. Với BEGAD, khoảng cách là khoảng 40 dB.
 
----
-
-## 8. `[events.names]`
+## A.8. `[events.names]`
 
 Bảng ánh xạ mã `EventData.EventType` của Tobii sang tên sự kiện. Mã không có trong bảng vẫn được giữ trong `events.csv`, với `event_name = "unknown"`. Để xem các mã mà project mới dùng:
 
@@ -348,19 +376,19 @@ Bảng ánh xạ mã `EventData.EventType` của Tobii sang tên sự kiện. M�
 uv run python -c "import sqlite3; c=sqlite3.connect('file:NEW_Raw/database.db3?mode=ro', uri=True); print(c.execute('SELECT EventType, COUNT(*), MIN(TextData) FROM EventData GROUP BY 1').fetchall())"
 ```
 
----
-
-## 9. Đọc `build_report.csv` sau khi chạy metadata
+## A.9. Đọc `build_report.csv` sau khi chạy metadata
 
 ```bash
-uv run python -m begad_original.build_dataset --config config_<ten>.toml --only metadata --overwrite
-uv run python -c "import pandas as pd; r=pd.read_csv('NEW_Dataset/build_report.csv'); print(r[r.level!='info'].to_string())"
+uv run python -m begad_original.build_dataset --config config.toml --only metadata --overwrite
+uv run python -c "import pandas as pd; r=pd.read_csv('datasets/BEGAD_Dataset/build_report.csv'); print(r[r.level!='info'].to_string())"
 ```
+
+Với dataset mới, thay `config.toml` bằng `config_<ten>.toml` và đường dẫn `datasets/BEGAD_Dataset/build_report.csv` bằng `out_dir` tương ứng.
 
 | Thông báo | Nguyên nhân | Cách sửa |
 |---|---|---|
-| `ID cannot be normalised` | ID trong participants hoặc pairs không khớp `name_regex` | Sửa `name_regex` (mục 2.2) |
-| `no usable recording for key (X, n) (0 raw candidates)` | Không có recording nào cùng khoá | Kiểm tra prefix và alias (mục 2.3), xem danh sách tên không có khoá (mục 2.5), hoặc thêm override |
+| `ID cannot be normalised` | ID trong participants hoặc pairs không khớp `name_regex` | Sửa `name_regex` (mục A.2.2) |
+| `no usable recording for key (X, n) (0 raw candidates)` | Không có recording nào cùng khoá | Kiểm tra prefix và alias (mục A.2.3), xem danh sách tên không có khoá (mục A.2.5), hoặc thêm override |
 | `no usable recording ... (k raw candidates)` | Có recording nhưng tất cả đều quá ngắn hoặc là lần đo thứ hai | Hạ `min_duration_s`, hoặc dùng override kèm `allow_short` / `allow_second_visit` |
 | `duplicate decision: ... reason: latest ...` (info) | Quy tắc mặc định đã chọn một trong nhiều recording | Kiểm tra lại. Thêm override nếu chọn sai |
 | `override ... matches 0/2 recordings` | `name` viết sai, hoặc có nhiều recording cùng tên | Chép đúng tên, thêm `duration_ms` |
@@ -368,16 +396,15 @@ uv run python -c "import pandas as pd; r=pd.read_csv('NEW_Dataset/build_report.c
 | `already assigned to ...` | Hai phiên cùng trỏ tới một recording | Thường do hai ID khác nhau có cùng khoá sau chuẩn hoá, ví dụ `101` và `BEG-101`. Sửa ID hoặc dùng override |
 | `TSV ...: no free DB recording` | TSV không ghép được với recording nào trong database | TSV export từ project khác, hoặc tên recording đã bị đổi sau khi export |
 | `chosen recording ... has no exported gaze TSV` | Recording có trong database nhưng chưa được export | Export lại từ Tobii Studio, hoặc chấp nhận phiên không có gaze |
-| `not in COGDATA` (info) | ID trong COGDATA viết khác | Thêm `[cogdata.cog_id_alias]` (mục 4.4) |
+| `not in COGDATA` (info) | ID trong COGDATA viết khác | Thêm `[cogdata.cog_id_alias]` (mục A.4.4) |
 | `baseline group differs` | File participants và file pairs ghi nhóm khác nhau | Sửa file nguồn. Đầu ra lấy nhóm theo file participants |
 | `unused raw recording [junk/unlisted/...]` (info) | Các recording không được dùng | Soát nhóm `unlisted`, vì đó có thể là người thật bị thiếu trong file participants |
 
----
-
-## 10. Checklist khi đổi sang dataset mới
+## A.10. Checklist khi đổi sang dataset mới
 
 - [ ] `[paths]` trỏ đúng thư mục; `out_dir` là thư mục mới; `reference_dir = "none"` nếu không có bộ tham chiếu.
-- [ ] Đã chạy đoạn lệnh ở mục 2.5: mọi người thật đều có khoá, và danh sách tên không có khoá chỉ còn recording test.
+- [ ] `[preprocess.paths]` cũng trỏ đúng `datasets/BEGAD_Dataset`/`datasets/preprocessed_dataset` của dataset mới (nếu chạy preprocessor).
+- [ ] Đã chạy đoạn lệnh ở mục A.2.5: mọi người thật đều có khoá, và danh sách tên không có khoá chỉ còn recording test.
 - [ ] `name_regex`, `default_prefix`, `listed_prefixes` và `prefix_alias` khớp với cách đặt tên của dataset mới.
 - [ ] `second_visit_regex` đúng với cách đánh dấu lần đo thứ hai.
 - [ ] Tên cột trong `[participants]`, `[pairs] columns` và `[cogdata]` khớp với file nguồn.
@@ -388,3 +415,207 @@ uv run python -c "import pandas as pd; r=pd.read_csv('NEW_Dataset/build_report.c
 - [ ] Đã chạy thử `--subjects` trên 3–5 phiên, mở file gaze và WAV ra xem.
 - [ ] `--only align`: độ lệch nhỏ, nghĩa là `t0_field` đúng.
 - [ ] Đã build đầy đủ và kiểm tra số phiên trong `participants.csv` cùng các ghi chú trong `README.md` tự sinh.
+
+---
+
+# Phần B — `[preprocess]` trong `config.toml`: lọc event gaze
+
+Bước này đọc các file event gaze do builder tạo ra, áp dụng các bộ lọc cố định, gắn nhãn task/trial và ghi ra một file CSV cho mỗi phiên cùng các bảng QC. Code: `src/preprocessed/preprocess.py`. Config: bảng `[preprocess]` trong `config.toml`. Test: `src/preprocessed/tests/test_preprocess.py`.
+
+## B.1. Vị trí trong pipeline
+
+```
+BEGAD_Original/
+├── config.toml                     # Phần A (builder) + [preprocess] (Phần B)
+├── datasets/
+│   ├── BEGAD_Dataset/              # input chính của preprocessor (builder tạo ra)
+│   │   ├── participants.csv
+│   │   └── gaze_dataset/{file/<session_id>.csv, columns.csv}
+│   ├── original_dataset/           # chỉ đọc: tham chiếu + bảng người tham gia
+│   │   ├── 20250305/BEGAD_ETRA25_<id>.csv
+│   │   ├── participants_20250305.csv
+│   │   ├── BEGAD_longitudinal_pairs.xlsx
+│   │   └── COGDATA_20260930.csv
+│   └── preprocessed_dataset/       # output
+└── src/preprocessed/
+    ├── preprocess.py
+    └── tests/test_preprocess.py
+```
+
+Preprocessor chỉ đọc `original_dataset/20250305/`; các file participants/pairs/COGDATA trong cùng thư mục là input của builder (xem Phần A).
+
+- Nguồn chính: `datasets/BEGAD_Dataset/gaze_dataset/file/<session_id>.csv` — mỗi dòng là một Fixation hoặc Saccade, đã có sẵn cột `start_*`/`end_*`.
+- Nguồn phụ: `datasets/original_dataset/20250305/BEGAD_ETRA25_<session_id>.csv` — bản export Tobii cũ, hai dòng cho mỗi event. Chỉ dùng để:
+  1. chuyển các phiên được liệt kê trong `[preprocess.sessions] extra_from_original`;
+  2. đối chiếu số lượng event và metadata trong `crosscheck_original.csv`.
+- Nếu không có `datasets/original_dataset/20250305/`, pipeline vẫn chạy, nhưng `crosscheck_original.csv` sẽ không có dòng dữ liệu và không thể thêm phiên từ nguồn phụ.
+
+## B.2. `[preprocess.paths]`
+
+```toml
+[preprocess.paths]
+begad_dir = "datasets/BEGAD_Dataset"
+original_dir = "datasets/original_dataset"
+out_dir = "datasets/preprocessed_dataset"
+```
+
+- Đường dẫn tương đối được tính từ **thư mục chứa `config.toml`**, giống builder. Với config mặc định ở gốc project, đó chính là `BEGAD_Original/`.
+- `begad_dir` phải chứa:
+  - `participants.csv` (metadata theo phiên, cột `session_id`, `group`, `visit`, …);
+  - `gaze_dataset/file/*.csv`;
+  - `gaze_dataset/columns.csv` (mô tả cột, dùng khi chuyển định dạng 2-row).
+- `original_dir` phải chứa `20250305/BEGAD_ETRA25_*.csv` nếu muốn dùng `extra_from_original` hoặc crosscheck. Với BEGAD, thư mục này còn chứa `participants_20250305.csv`, file pairs và COGDATA cho builder. Đường dẫn tuyệt đối cũng được chấp nhận.
+- `out_dir` bị tạo nếu chưa có. `--out` ghi ra thư mục khác; nếu dùng `--sessions` thì bắt buộc phải có `--out`. Đường dẫn `--out` tương đối được tính từ thư mục đang đứng, nên hãy chạy lệnh từ gốc project.
+
+## B.3. `[preprocess.sessions]`: chọn phiên và loại trừ
+
+```toml
+[preprocess.sessions]
+extra_from_original = []
+
+[preprocess.sessions.exclude]
+"BEG-243" = "Group=-11, unknown diagnosis, not in analysis list"
+
+[preprocess.sessions.exclude_prefix]
+"NPH-" = "NPH cohort, not in analysis"
+```
+
+- **Danh sách chính** là tất cả file `*.csv` trong `begad_dir/gaze_dataset/file/`. Mỗi phiên chỉ có một nguồn; nếu một ID vừa có file chính vừa có trong `extra_from_original`, nguồn chính thắng và một cảnh báo được in ra stderr.
+- `extra_from_original`: các ID **chỉ** có trong `original_dir/20250305`. Chúng được chuyển từ định dạng 2 dòng/event sang schema của file chính (xem B.6). Nếu ID không có file gốc, phiên bị bỏ qua với cảnh báo.
+- `[preprocess.sessions.exclude]`: loại trừ chính xác theo `session_id`, kèm lý do ghi vào `excluded_sessions.csv`.
+- `[preprocess.sessions.exclude_prefix]`: loại trừ theo prefix. Phép khớp là `str.startswith` **phân biệt hoa thường**, nên phải khai báo đủ các biến thể, ví dụ cả `"NPH-"` và `"Nph-"`.
+- **Tự động loại trừ:** phiên có `group` trong `participants.csv` không thuộc `CN`/`MCI`/`AD` (ví dụ `UNKNOWN`) bị loại. Áp dụng cho mọi nguồn.
+- Các phiên trong `participants.csv` nhưng không có file gaze ở bất kỳ nguồn nào được ghi vào `excluded_sessions.csv` với lý do `no gaze file in any source`.
+- Các ID chỉ có trong `original_dataset`, không nằm trong danh sách chính và không có trong `extra_from_original`, được ghi vào `excluded_sessions.csv` với lý do `only in original_dataset, not in session set` (trừ khi khớp prefix hoặc exclusion ở trên).
+- Với BEGAD hiện tại, `extra_from_original = []` vì BEG-214 đã có gaze file chính trong `datasets/BEGAD_Dataset` (bản rebuild 01/12/2026). Cấu hình này cho 203 phiên được xử lý và 13 dòng trong `excluded_sessions.csv`.
+
+## B.4. `[preprocess.filters]`: các bộ lọc event
+
+```toml
+[preprocess.filters]
+event_types = ["Fixation", "Saccade"]
+pupil_min = 0.0
+validity_max = 1
+```
+
+- `event_types`: chỉ giữ các loại event này. Mọi loại khác bị drop với lý do `invalid_event_type`.
+- Một mẫu pupil được coi là dùng được khi `pupil > pupil_min` (so sánh **chặt**) và `validity <= validity_max` (thang Tobii 0–4). Event được giữ nếu **ít nhất một mắt** hợp lệ ở mẫu start hoặc mẫu end. Nếu không, drop với lý do `no_valid_pupil`.
+
+Thứ tự áp dụng và ý nghĩa từng lý do (mỗi event chỉ nhận lý do đầu tiên nó vi phạm):
+
+| # | `drop_reason` | Event bị drop khi |
+|---|---|---|
+| a | `invalid_event_type` | `event_type` không nằm trong `event_types`. |
+| b | `invalid_timestamp` | `start_ms`, `end_ms` hoặc `duration_ms` không phải số hữu hạn, hoặc âm, hoặc `end_ms < start_ms`. |
+| c | `duplicate` | Trùng một dòng đã giữ, hoặc trùng bộ `(session_id, event_type, event_index, start_ms)`. Chỉ các dòng đã qua (a) và (b) mới tham gia kiểm tra; dòng đầu được giữ. |
+| d | `missing_xy` | Fixation thiếu `fix_x_mcs`/`fix_y_mcs` hữu hạn; Saccade thiếu một trong bốn cột `start_/end_gaze_point_{x,y}_adcs_px`. |
+| e | `no_valid_pupil` | Không mắt nào hợp lệ ở cả mẫu start và end (định nghĩa như trên). |
+
+Các giá trị **không** bị sửa: không nội suy, không làm mượt, không loại outlier. Mọi ô được giữ nguyên văn bản như file nguồn (trừ các cột số nguyên của phiên chuyển từ bản 2-row được chuẩn hoá, xem B.6).
+
+Các cột được thêm vào mỗi file event (không drop):
+
+| Cột | Ý nghĩa |
+|---|---|
+| `task_id`, `trial_id` | Nhãn task/trial suy ra từ `task_idx`/`task_name` (xem B.6). |
+| `pupil_left_valid`, `pupil_right_valid` | Hai mắt có ít nhất một mẫu hợp lệ (start hoặc end) hay không. |
+| `xy_out_of_bounds` | Toạ độ nằm ngoài biên (xem B.5). Chỉ flag, không drop. |
+| `ts_non_monotonic` | `start_ms` nhỏ hơn event đã giữ ngay trước đó. Chỉ flag. |
+| `source` | `BEGAD_Dataset` hoặc `original_20250305`. |
+
+Ngoài ra `qc_summary.csv` có `n_ts_non_monotonic`, `n_overlaps` (event bắt đầu trước khi event trước kết thúc) và `n_one_eye_valid` (chỉ một mắt hợp lệ).
+
+## B.5. `[preprocess.screen]`: biên toạ độ ADCS
+
+```toml
+[preprocess.screen]
+width = 1920
+height = 1080
+```
+
+- Toạ độ MCS (`fix_*_mcs`, `start_/end_gaze_point_*_mcs_px`) được so với **kích thước media của chính endpoint** (`start_media_width/height`, `end_media_width/height`). Điểm fixation dùng media của mẫu start. Biên là 0-based: ngoài nếu `x < 0`, `y < 0`, `x >= width` hoặc `y >= height`.
+- Toạ độ ADCS (`start_/end_gaze_point_*_adcs_px`) được so với `width`/`height` ở đây, cũng 0-based.
+- Đặt `width = 0` và `height = 0` để **tắt** kiểm tra ADCS; kiểm tra MCS vẫn chạy.
+- Đây chỉ là cờ `xy_out_of_bounds`; event không bị drop.
+
+## B.6. `[preprocess.tasks]` và nhãn task/trial
+
+```toml
+[preprocess.tasks]
+names = ["Instruction Element", "KD_demo_highres.png", "Instruction Element 2",
+         "KD_1_highres.png", "KD_2_highres.png", "KD_3_highres.png",
+         "Instruction Element", "lukeminen_harj.png", "Instruction Element",
+         "lukeminen_1.png", "Instruction Element 2"]
+```
+
+- `names[i]` là tên stimulus ứng với `task_idx = i` trong `BEGAD_Dataset`. Danh sách này **chỉ được dùng khi chuyển phiên từ `original_dataset` 2-row**, vì file 2-row chỉ có `Task` dạng số; file chính đã có sẵn `task_name`.
+- Với mọi phiên, `task_id`/`trial_id` được suy ra từ `task_name`:
+  - `KD_*.png` (kể cả `_highres`) → `task_id = "KD"`, `trial_id` là tên bỏ đuôi `.png`/`_highres.png`;
+  - `lukeminen_*.png` → `task_id = "reading"`, `trial_id` tương tự;
+  - `Instruction Element*` → `task_id = "instruction"`, `trial_id = ""`;
+  - `task_idx = -1` hoặc tên rỗng → `task_id = "none"`, `trial_id = ""`.
+- **Tên task khác các mẫu trên sẽ làm pipeline dừng với `ValueError`.** Nếu paradigm mới dùng tên stimulus khác, phải sửa `label_task()` trong `preprocess.py`, không chỉ sửa config.
+- Khi chuyển phiên 2-row, code còn kiểm tra `MediaName` của bản gốc có khớp `names[Task]` không; số lần lệch được ghi ở cột `n_task_medianame_mismatch` trong `participants.csv`.
+- Hai dòng của một event được ghép theo **cặp dòng liên tiếp cùng `GazeEventType` và cùng event index**, không dựa vào `Final=False/True` (event một mẫu có thể có hai dòng `Final=True`). Dòng đầu cho `start_*`, dòng sau cho `end_*`.
+- Nếu event cuối cùng chỉ có một dòng, `end_ms` để trống và event đó bị drop với lý do `invalid_timestamp`; vì vậy số event giữ lại có thể ít hơn bản gốc 1 event.
+- Dấu thập phân dạng phẩy được đổi thành dấu chấm. Các cột số nguyên được chuẩn hoá (ví dụ `1.00000` → `1`).
+- Ba cột `amplitude_deg`, `absolute_direction_deg`, `relative_direction_deg` không có trong bản 2-row nên để trống, không được tính lại. Ghi chú này nằm ở cột `conversion_note` của `participants.csv`.
+
+## B.7. `[preprocess.groups]`
+
+```toml
+[preprocess.groups]
+code_to_group = { "0" = "CN", "1" = "MCI", "2" = "AD" }
+```
+
+- `code_to_group` được dùng **chỉ trong `crosscheck_original.csv`**: mã `Group` trong bản export 2-row được đổi sang nhãn để so với `group` của phiên trong `BEGAD_Dataset`.
+- Nhãn nhóm dùng cho việc loại trừ phiên lấy trực tiếp từ `participants.csv` (B.3); không cần bảng nhãn riêng ở đây.
+
+## B.8. Output và cách kiểm tra
+
+Chạy đầy đủ:
+
+```bash
+uv run python src/preprocessed/preprocess.py
+uv run pytest src/preprocessed/tests -q
+```
+
+Chạy thử một vài phiên ra thư mục tạm (bắt buộc phải có `--out` khác output mặc định):
+
+```bash
+uv run python src/preprocessed/preprocess.py --sessions BEG-101 BEGAD-001 --out /tmp/prep_subset
+```
+
+Output:
+
+| File | Nội dung |
+|---|---|
+| `file/<session_id>.csv` | Event đã lọc. Cột = cột của file chính + các cột thêm ở B.4. |
+| `participants.csv` | Metadata của `datasets/BEGAD_Dataset/participants.csv` + `source`, `n_task_medianame_mismatch`, các cột đếm `n_*`, và `conversion_note`. |
+| `qc_summary.csv` | Một dòng/phiên: `session_id`, `source`, `n_events_in`, `n_events_out`, số event theo từng `drop_reason`, `n_ts_non_monotonic`, `n_overlaps`, `n_xy_out_of_bounds`, `n_one_eye_valid`. |
+| `dropped_events.csv` | Mọi event bị drop: `session_id`, `event_type`, `event_index`, `start_ms`, `drop_reason`. |
+| `excluded_sessions.csv` | Phiên không được xử lý: `session_id`, `reason`, `where` (`BEGAD_Dataset`, `original_20250305`, `participants.csv` hoặc `config`). |
+| `crosscheck_original.csv` | So sánh với bản `BEGAD_ETRA25` cho các phiên lấy từ nguồn chính: nhóm, visit, RealTag, số Fixation/Saccade và các cột `diff_*`, `counts_match`. Nếu không có `datasets/original_dataset/`, file này rỗng (không có dòng dữ liệu). |
+
+Điều cần kiểm tra sau một lần chạy:
+
+1. `participants.csv` có đúng số phiên mong đợi, và `source` đúng với nguồn từng phiên.
+2. `qc_summary.csv`: `n_events_in = n_events_out + Σ n_<drop_reason>` cho mọi dòng.
+3. `dropped_events.csv`: lý do drop tập trung ở `missing_xy`/`no_valid_pupil`; nếu có `invalid_event_type` hoặc `invalid_timestamp` hàng loạt, kiểm tra định dạng input.
+4. Nếu có `datasets/original_dataset/`: `crosscheck_original.csv` phải có `counts_match = True` cho mọi dòng (số Fixation/Saccade khớp bản tham chiếu).
+5. So sánh với một lần chạy trước: các phiên không đổi nguồn phải giống **byte-for-byte**.
+
+## B.9. Checklist khi đổi sang dataset mới
+
+- [ ] `[preprocess.paths]` trỏ đúng `datasets/BEGAD_Dataset`, `datasets/original_dataset` và thư mục output mới.
+- [ ] `begad_dir` trỏ đúng `datasets/BEGAD_Dataset` mới; `participants.csv` có cột `session_id` và `group`.
+- [ ] Mọi file trong `gaze_dataset/file/` có **cùng header**; header khác sẽ làm pipeline dừng.
+- [ ] `columns.csv` đúng mô tả cột của file chính (dùng khi chuyển phiên 2-row).
+- [ ] `original_dir` trỏ đúng bộ `20250305` nếu muốn crosscheck hoặc dùng `extra_from_original`; nếu không có, để trống danh sách extras.
+- [ ] `[preprocess.sessions]` loại trừ đúng các nhóm ngoài phân tích; kiểm tra lại `excluded_sessions.csv`.
+- [ ] `[preprocess.tasks] names` khớp `task_idx` của dataset mới, và `label_task()` xử lý được mọi `task_name` (nếu không, pipeline dừng).
+- [ ] `[preprocess.filters] pupil_min`/`validity_max` đúng thang validity của thiết bị.
+- [ ] `[preprocess.screen] width/height` đúng độ phân giải; đặt 0 nếu không muốn kiểm tra ADCS.
+- [ ] Đã chạy `--sessions` trên vài phiên ra `/tmp`, mở file event ra xem.
+- [ ] Chạy đầy đủ, kiểm tra `qc_summary.csv`, `dropped_events.csv`, `excluded_sessions.csv`.
+- [ ] Nếu có bộ tham chiếu: mọi dòng trong `crosscheck_original.csv` có `counts_match = True`.
