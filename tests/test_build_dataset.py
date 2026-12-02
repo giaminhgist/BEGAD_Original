@@ -51,6 +51,12 @@ def test_numeric_coercion(cfg):
     assert cog["age"].notna().sum() > 200 and cog["cog_id"].is_unique
 
 
+def reference_dir(cfg) -> Path:
+    """reference_dir from config, resolved against the config directory when relative."""
+    d = Path(cfg["paths"]["reference_dir"])
+    return d if d.is_absolute() else Path(cfg["_root"]) / d
+
+
 def first_row_duration(path: Path) -> float:
     with open(path, encoding="utf-8-sig", newline="") as f:
         r = csv.reader(f)
@@ -78,7 +84,7 @@ def test_outputs(built):
 def test_chosen_recording_matches_reference(cfg, built):
     """Every session with a reference file must resolve to the recording used there (+-tolerance)."""
     part, _, _ = built
-    ref_dir, pattern = Path(cfg["paths"]["reference_dir"]), cfg["paths"]["reference_pattern"]
+    ref_dir, pattern = reference_dir(cfg), cfg["paths"]["reference_pattern"]
     if not ref_dir.exists():
         pytest.skip("reference dataset not available")
     tol, bad, checked, with_ref = cfg["resolution"]["match_tolerance_ms"], [], 0, 0
@@ -449,11 +455,11 @@ def test_audio_offset_fields():
 
 def test_gaze_events_reproduce_reference_rows(cfg, tmp_path):
     """start_*/end_* are verbatim equal to the reference first/last rows (BEGAD_ETRA25), also Task and HasNulls."""
-    ref_dir, pattern = Path(cfg["paths"]["reference_dir"]), cfg["paths"]["reference_pattern"]
+    ref_dir, pattern = reference_dir(cfg), cfg["paths"]["reference_pattern"]
     if not ref_dir.exists():
         pytest.skip("reference dataset not available")
     c = {**cfg, "paths": {**cfg["paths"], "out_dir": str(tmp_path)}}
-    part = pd.read_csv(Path(cfg["_root"]) / "BEGAD_Dataset" / "participants.csv")
+    part = pd.read_csv(bd.p(cfg, "out_dir") / "participants.csv")
     if not part.has_gaze.any():
         pytest.skip("run metadata first")
     num = lambda s: pd.to_numeric(s.astype(str).str.replace(",", "."), errors="coerce")  # noqa: E731
@@ -531,7 +537,7 @@ def test_timestamp_gaps_are_filled_not_truncated(tmp_path):
 def test_empty_source_file_is_classified_not_failed(cfg, tmp_path):
     src = Path(cfg["_root"]) / cfg["paths"]["sounds_dir"]
     c = {**cfg, "paths": {**cfg["paths"], "out_dir": str(tmp_path)}}
-    part = pd.read_csv(Path(cfg["_root"]) / "BEGAD_Dataset" / "participants.csv")
+    part = pd.read_csv(bd.p(cfg, "out_dir") / "participants.csv")
     row = part[part.session_id == "BEGMCI-002"]
     if row.empty or not (src / str(row.iloc[0].audio_source)).exists():
         pytest.skip("raw data / metadata not available")

@@ -1,19 +1,22 @@
-# BEGAD_Original: dựng `BEGAD_Dataset/` từ dữ liệu Tobii Studio thô
+# BEGAD_Original: Tobii Studio → `datasets/BEGAD_Dataset/` → `datasets/preprocessed_dataset/`
 
-Bộ code này đọc một project **Tobii Studio 3.x** (gồm database, file TSV export và file audio) cùng các bảng thông tin người tham gia. Kết quả là một dataset đã chuẩn hoá trong thư mục `BEGAD_Dataset/`:
+Bộ code gồm hai bước. **Builder** đọc một project **Tobii Studio 3.x** (database, TSV export, audio) cùng các bảng thông tin người tham gia và ghi dataset đã chuẩn hoá vào `datasets/BEGAD_Dataset/`:
 
 - `participants.csv` chứa nhãn nhóm, tuổi, giới tính và điểm nhận thức.
 - `gaze_dataset/` chứa dữ liệu fixation/saccade, mỗi event là một dòng.
 - `sound_dataset/` chứa audio WAV đã đổi tên theo phiên đo, kèm mốc thời gian của từng task.
 
-Code chỉ gồm 2 file:
+**Preprocessor** đọc event gaze từ `datasets/BEGAD_Dataset/`, lọc event lỗi và ghi kết quả vào `datasets/preprocessed_dataset/`.
+
+Các file chính:
 
 | File | Vai trò |
 |---|---|
-| `src/begad_original/build_dataset.py` | Thư viện và CLI. Không chứa giá trị riêng của dataset nào. |
-| `config.toml` | Mọi giá trị riêng của dataset: đường dẫn, quy tắc ID, recording chỉ định tay, tên cột, ngưỡng. |
+| `src/begad_original/build_dataset.py` | Builder: thư viện và CLI. Không chứa giá trị riêng của dataset nào. |
+| `config.toml` | Mọi giá trị riêng của cả hai bước: builder ở các bảng đầu, preprocessor ở bảng `[preprocess]`. |
+| `src/preprocessed/preprocess.py` | Preprocessor: lọc event gaze, gắn nhãn task/trial, ghi QC. |
 
-Muốn chạy trên dataset khác thì **chỉ cần sửa `config.toml`**, hoặc tạo một bản config mới.
+Cả hai bước dùng chung một `config.toml`. Hướng dẫn chi tiết ở **[docs/config_guide.md](docs/config_guide.md)** (Phần A: builder, Phần B: `[preprocess]`).
 
 ---
 
@@ -34,18 +37,22 @@ Gói `imageio-ffmpeg` đã kèm sẵn binary ffmpeg, nên không cần cài ffmp
 ```
 BEGAD_Original/
 ├── config.toml
-├── BEGAD_Raw/                      # project Tobii Studio (chỉ đọc)
-│   ├── database.db3                # SQLite của Tobii Studio
-│   ├── exported_data/*.tsv         # TSV export: <tsv_prefix><RecordingName>[ (n)].tsv
-│   ├── Sounds/*.asf                # audio của từng recording (tên GUID)
-│   └── IMAGE/*.png                 # ảnh kích thích (tên GUID)
-└── BEGAD_Participant/              # bảng thông tin người tham gia (chỉ đọc)
-    ├── participants_YYYYMMDD.csv   # danh sách baseline + nhóm
-    ├── *_longitudinal_pairs.xlsx   # cặp baseline ↔ follow-up
-    └── COGDATA_YYYYMMDD.csv        # điểm nhận thức
+├── datasets/                       # dữ liệu sinh ra + bộ tham chiếu (xem mục 4–5)
+│   ├── BEGAD_Dataset/              # builder tạo ra
+│   ├── preprocessed_dataset/       # preprocessor tạo ra
+│   └── original_dataset/           # bộ tham chiếu + bảng người tham gia (chỉ đọc)
+│       ├── 20250305/*.csv          # BEGAD_ETRA25 tham chiếu
+│       ├── participants_YYYYMMDD.csv
+│       ├── *_longitudinal_pairs.xlsx
+│       └── COGDATA_YYYYMMDD.csv
+└── BEGAD_Raw/                      # project Tobii Studio (chỉ đọc)
+    ├── database.db3                # SQLite của Tobii Studio
+    ├── exported_data/*.tsv         # TSV export: <tsv_prefix><RecordingName>[ (n)].tsv
+    ├── Sounds/*.asf                # audio của từng recording (tên GUID)
+    └── IMAGE/*.png                 # ảnh kích thích (tên GUID)
 ```
 
-Code chỉ đọc dữ liệu đầu vào, không bao giờ ghi vào `BEGAD_Raw/` hay `BEGAD_Participant/`. Hai thư mục này đã nằm trong `.gitignore` và **không được commit**.
+Code chỉ đọc dữ liệu đầu vào, không bao giờ ghi vào `BEGAD_Raw/` hay `datasets/original_dataset/`. Hai thư mục này đã nằm trong `.gitignore` và **không được commit**.
 
 Lưu ý khi export TSV từ Tobii Studio: bật đủ các cột dùng trong `gaze_dataset/columns.csv`, gồm RecordingTimestamp, MediaName, FixationIndex, SaccadeIndex, GazeEventType, GazeEventDuration, FixationPoint, GazePoint*, EyePos*, Distance*, Pupil* và Validity*.
 
@@ -56,6 +63,8 @@ Lưu ý khi export TSV từ Tobii Studio: bật đủ các cột dùng trong `ga
 uv run python -m begad_original.build_dataset --config config.toml --overwrite --workers 4
 ```
 
+Nếu bỏ `--config`, builder luôn đọc `config.toml` ở **gốc project** (theo vị trí script), không phụ thuộc thư mục đang đứng. Preprocessor đọc phần `[preprocess]` của cùng file này.
+
 | Tuỳ chọn | Ý nghĩa |
 |---|---|
 | `--only metadata\|gaze\|sound\|stimuli\|readme` | Chỉ chạy một bước. Phải chạy `metadata` trước, vì các bước khác đọc `participants.csv`. |
@@ -64,7 +73,7 @@ uv run python -m begad_original.build_dataset --config config.toml --overwrite -
 | `--overwrite` | Ghi đè đầu ra cũ. Nếu không có, các file đã tồn tại sẽ được giữ nguyên. |
 | `--workers N` | Số tiến trình song song cho bước gaze và sound. |
 
-Một lần build đầy đủ (không có `--subjects`) luôn dựng lại metadata từ dữ liệu đầu vào và xoá các file gaze/WAV không thuộc lần build đó. Nếu muốn chắc chắn không lẫn đầu ra cũ, xoá hẳn thư mục `BEGAD_Dataset/` trước khi build.
+Một lần build đầy đủ (không có `--subjects`) luôn dựng lại metadata từ dữ liệu đầu vào và xoá các file gaze/WAV không thuộc lần build đó. Nếu muốn chắc chắn không lẫn đầu ra cũ, xoá hẳn thư mục `datasets/BEGAD_Dataset/` trước khi build.
 
 Kiểm tra:
 
@@ -78,12 +87,12 @@ Test trong `tests/` có hai loại:
 - **Unit test**, dùng dữ liệu tổng hợp: chạy được với mọi dataset.
 - **Integration test**, đọc `config.toml` mặc định: có kiểm tra con số riêng của BEGAD, ví dụ 204 phiên và 44 cặp, nên sẽ fail trên dataset khác.
 
-Với dataset mới, chỉ cần các unit test pass. Sau đó kiểm tra bằng `build_report.csv` như ở mục 5.
+Với dataset mới, chỉ cần các unit test pass. Sau đó kiểm tra bằng `build_report.csv` như ở mục 6.
 
 ## 4. Đầu ra
 
 ```
-BEGAD_Dataset/
+datasets/BEGAD_Dataset/
 ├── README.md                 # tự sinh: nguồn dữ liệu, số lượng, từ điển cột, quy ước, vấn đề đã biết
 ├── participants.csv          # 1 dòng / phiên đo (baseline + follow-up)
 ├── longitudinal_pairs.csv    # cặp baseline ↔ follow-up, cờ converter
@@ -100,13 +109,25 @@ BEGAD_Dataset/
     └── sessions.csv          # trạng thái audio, offset, mức âm, gap, lý do loại
 ```
 
-Các quy ước chính (chi tiết xem `BEGAD_Dataset/README.md` tự sinh):
+Các quy ước chính (chi tiết xem `datasets/BEGAD_Dataset/README.md` tự sinh):
 
 - **Thời gian.** `*_ms` tính bằng mili giây từ lúc bắt đầu recording. Thời gian audio `*_s` tính bằng giây từ mẫu đầu tiên của file WAV. Quan hệ giữa hai mốc: `audio_s = (ms − audio_offset_ms) / 1000`.
 - **Gaze.** Mỗi event lấy giá trị thô từ mẫu dùng được đầu tiên (`start_*`) và cuối cùng (`end_*`). Mẫu dùng được là mẫu có ít nhất một mắt có Validity ≤ 0. Cách lấy này cho kết quả tương đương với 2 dòng/event của BEGAD_ETRA25.
 - **Audio.** Những chỗ recorder làm rơi gói được lấp bằng khoảng lặng, nên thời gian trong WAV trùng với thời gian của stream. Một phiên bị loại hẳn (không có WAV và không có dòng nào trong timing/events) khi audio gốc im lặng, rỗng, hoặc có ít hơn 90% audio thật. Lý do loại ghi trong `participants.csv → audio_exclusion_reason`.
 
-## 5. Dùng cho một folder raw mới
+## 5. Tiền xử lý gaze
+
+Preprocessor đọc `datasets/BEGAD_Dataset/gaze_dataset/file/<session_id>.csv`, áp dụng các bộ lọc event cố định và ghi ra `datasets/preprocessed_dataset/`. Nguồn phụ `datasets/original_dataset/20250305/` chỉ dùng để crosscheck và chuyển các phiên được khai báo trong `extra_from_original`. Cấu hình của bước này nằm trong `[preprocess]` của `config.toml`.
+
+```bash
+uv run python src/preprocessed/preprocess.py                 # chạy đầy đủ
+uv run python src/preprocessed/preprocess.py --sessions BEG-101 --out /tmp/prep_subset
+uv run pytest src/preprocessed/tests -q
+```
+
+Output: `file/<session_id>.csv`, `participants.csv`, `qc_summary.csv`, `dropped_events.csv`, `excluded_sessions.csv`, `crosscheck_original.csv`. Quy tắc lọc, cách chọn phiên và ý nghĩa từng cột được mô tả ở **Phần B** của [docs/config_guide.md](docs/config_guide.md).
+
+## 6. Dùng cho một folder raw mới
 
 > Hướng dẫn chi tiết từng mục config (nhất là cách sửa prefix, regex ID, alias, override) và bảng tra lỗi trong `build_report.csv` nằm ở **[docs/config_guide.md](docs/config_guide.md)**.
 
@@ -185,7 +206,7 @@ Nếu dữ liệu mới không đến từ Tobii Studio 3.x, các phần sau có
 
 Dữ liệu từ Tobii Pro Lab hoặc thiết bị khác sẽ cần viết lại các hàm `index_recordings`, `session_tasks` và phần đọc TSV.
 
-## 6. Ghi chú về dữ liệu BEGAD hiện tại
+## 7. Ghi chú về dữ liệu BEGAD hiện tại
 
 - **Thiếu gaze:** BEG-111 không có recording. (BEG-214 đã có TSV export và gaze từ bản build 01/12/2026.)
 - **80/204 phiên không có audio:**
@@ -196,4 +217,4 @@ Dữ liệu từ Tobii Pro Lab hoặc thiết bị khác sẽ cần viết lại
 - **Căn thời gian audio:** recording 2023 lệch khoảng 5 ms, recording 2018 lệch khoảng 85 ms (chưa rõ nguyên nhân).
 - **`cdr_sob`:** lấy từ COGDATA_20260930. Giá trị khác `SOB` của BEGAD_ETRA25 ở 63/193 phiên.
 - **`PupilBaseline`:** không có trong dataset, vì không tái tạo được công thức của bộ tham chiếu.
-- **Kiểm chứng:** kết quả kiểm tra đầy đủ nằm ở `docs/build_validation.md`. Checklist các bước build nằm ở `docs/build_dataset_checklist.md`.
+- **Kiểm chứng:** kết quả kiểm tra đầy đủ nằm ở `docs/build_validation.md`.

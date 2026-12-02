@@ -1,4 +1,5 @@
-# Dataset-specific settings for src/begad_original/build_dataset.py
+# Project config: dataset builder (src/begad_original/build_dataset.py) and
+# preprocessing (src/preprocessed/preprocess.py, see [preprocess] at the end).
 # All relative paths are relative to this file's directory.
 
 [paths]
@@ -6,13 +7,13 @@ db = "BEGAD_Raw/database.db3"
 tsv_dir = "BEGAD_Raw/exported_data"
 tsv_prefix = "King_devick_20190208_KD_"     # TSV file = prefix + RecordingName [+ " (n)"] + ".tsv"
 sounds_dir = "BEGAD_Raw/Sounds"
-participants_csv = "BEGAD_Participant/participants_20250305.csv"
-pairs_xlsx = "BEGAD_Participant/BEGAD_longitudinal_pairs.xlsx"
-cogdata_csv = "BEGAD_Participant/COGDATA_20260930.csv"
+participants_csv = "datasets/original_dataset/participants_20250305.csv"
+pairs_xlsx = "datasets/original_dataset/BEGAD_longitudinal_pairs.xlsx"
+cogdata_csv = "datasets/original_dataset/COGDATA_20260930.csv"
 images_dir = "BEGAD_Raw/IMAGE"
-out_dir = "BEGAD_Dataset"
+out_dir = "datasets/BEGAD_Dataset"
 # Reference (previously processed) dataset, used only by tests/ to check chosen recordings.
-reference_dir = "/home/hoang_giaminh190596/BEGAD_Dataset/dataset/original_dataset/20250305"
+reference_dir = "datasets/original_dataset/20250305"
 reference_pattern = "BEGAD_ETRA25_{session_id}.csv"
 
 [ids]
@@ -193,3 +194,49 @@ duration_tol_s = 1.0
 16 = "ImageEnd"
 2048 = "InstructionStart"
 4096 = "InstructionEnd"
+
+# ---------------------------------------------------------------------------
+# Preprocessing (src/preprocessed/preprocess.py).
+# Paths are relative to this file's directory.
+
+[preprocess.paths]
+begad_dir = "datasets/BEGAD_Dataset"
+original_dir = "datasets/original_dataset"
+out_dir = "datasets/preprocessed_dataset"
+
+[preprocess.sessions]
+# Sessions that exist only in original_dataset and are converted from the 2-row format.
+# Empty: BEG-214 now has a primary gaze file in BEGAD_Dataset (rebuilt 2026-12-01).
+extra_from_original = []
+
+# Explicit exclusions: id -> reason.
+[preprocess.sessions.exclude]
+"BEG-243" = "Group=-11, unknown diagnosis, not in analysis list"
+"BEG-300" = "Group=-11, unknown diagnosis, not in analysis list"
+
+[preprocess.sessions.exclude_prefix]
+"NPH-" = "NPH cohort, not in analysis"
+"Nph-" = "NPH cohort, not in analysis"
+
+[preprocess.filters]
+# invalid_timestamp covers start_ms, end_ms AND duration_ms: NaN or negative, or end_ms < start_ms.
+event_types = ["Fixation", "Saccade"]
+# A pupil sample is usable if pupil > pupil_min (exclusive) and validity <= validity_max.
+pupil_min = 0.0
+validity_max = 1
+
+[preprocess.screen]
+# ADCS screen size in px (0-based bounds: out if x<0 or x>=width); set both to 0 to flag only MCS bounds.
+width = 1920
+height = 1080
+
+[preprocess.tasks]
+# Task numbering of BEGAD_Dataset; index = task_idx. Used when converting original 2-row files.
+names = ["Instruction Element", "KD_demo_highres.png", "Instruction Element 2",
+         "KD_1_highres.png", "KD_2_highres.png", "KD_3_highres.png",
+         "Instruction Element", "lukeminen_harj.png", "Instruction Element",
+         "lukeminen_1.png", "Instruction Element 2"]
+
+[preprocess.groups]
+# Original-format Group codes -> diagnosis, used only by crosscheck_original.csv.
+code_to_group = { "0" = "CN", "1" = "MCI", "2" = "AD" }

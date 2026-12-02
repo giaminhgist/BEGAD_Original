@@ -1603,7 +1603,9 @@ def build_readme(cfg: dict) -> Path:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--config", default="config.toml")
+    # Default to the project-root config, not the current directory's config.toml,
+    # so running from e.g. src/preprocessed cannot pick up the preprocessor config.
+    ap.add_argument("--config", default=str(Path(__file__).resolve().parents[2] / "config.toml"))
     ap.add_argument("--only", choices=["metadata", "gaze", "sound", "stimuli", "readme", "align"])
     ap.add_argument("--subjects", help="comma-separated session or subject IDs")
     ap.add_argument("--overwrite", action="store_true")
