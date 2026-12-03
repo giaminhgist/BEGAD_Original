@@ -1,0 +1,3242 @@
+# BEGAD eye-tracking feature catalogue (v1)
+# Designed 2026-12-01 by the strategist. Rationale, redundancy check, NaN table and threshold
+# validation: .agent-army/notes/feature_design.md
+#
+# Ported unchanged (feature definitions) from BEGAD_v1/src/original_features/features.yaml into
+# BEGAD_Original/src/features on 2026-12-03. Only the input path and data-specific wording were
+# adapted to BEGAD_Original; the 177 task families, 21 common features and 970 columns are identical.
+# The `stats:` section is retained as catalogue metadata; compare.py is not ported.
+#
+# Totals: 177 task families + 21 common features = 970 columns (see the arithmetic below).
+#   31 original task families x 6 tasks ................................ 186
+#   41 ported BEGAD_Working families x 6 tasks ........................ 246
+#    4 ported reading-only families x 2 tasks (lukeminen_*) ............   8
+#    4 ported KD-only families x 4 tasks (KD_*) .......................  16
+#   70 new all-six families x 6 tasks ................................. 420
+#   16 new reading-only families x 2 tasks (lukeminen_*) ..............  32
+#    1 new lukeminen_1-only family x 1 task ...........................   1
+#   10 new KD-only families x 4 tasks (KD_*) ..........................  40
+#   21 common features (19 existing + blink_rate_kd_vs_reading_diff,
+#                      kd_card_movement_similarity) ....................  21
+#                                                                       ----
+#                                                                        970
+# (17 designed common features + 2 user-requested sums + 2 new common features;
+#  30 designed task families + 1 user-requested family: revisit_prop; 49 ported families = 41 + 4 + 4;
+#  99 new catalogue families: 70 all-six + 16 reading-only + 1 lukeminen_1-only + 10 KD-only + 2 common.)
+# Column naming: task features  -> <family>__<trial_id>   (e.g. fix_dur_mean__KD_1)
+#                common features -> <name>                 (e.g. blink_rate_pm)
+# A task family may carry `tasks:` (trial_id values) to restrict its applicable columns; the default
+# (no `tasks`) is all six tasks in globals.input.tasks. feature_defs()/compute_session_features() follow it.
+# Diagnosis/group/age/sex or any clinical column is NEVER read by the feature code.
+
+version: 1
+n_columns_total: 970
+n_task_families: 177
+n_common_features: 21
+
+# ---------------------------------------------------------------------------
+# Global definitions (apply to every feature unless the feature says otherwise)
+# ---------------------------------------------------------------------------
+globals:
+  input:
+    files: datasets/preprocessed_dataset/file/<session_id>.csv  # 203 sessions, one row per event
+    sessions: all 203 files; one output row per session_id
+    tasks: [KD_demo, KD_1, KD_2, KD_3, lukeminen_harj, lukeminen_1]   # trial_id values; output order
+    event_filter: >-
+      Keep rows whose trial_id is one of the 6 tasks above. Rows with task_id in
+      {instruction, none} (empty trial_id) are ignored everywhere, including common features.
+      Task membership is the trial_id column as written by preprocessing (task of the FIRST sample);
+      events are not clipped at task boundaries.
+    event_types: Fixation and Saccade rows are both kept; which type a feature uses is stated in its formula.
+    ordering: >-
+      Within each (session, task) sort events by start_ms ascending, ties broken by end_ms ascending
+      (stable sort). F_1..F_n = the task's Fixation rows in this order; S_1..S_m = its Saccade rows.
+    no_duration_floor: >-
+      No event is removed for being short or long. No winsorising, no outlier removal, no imputation.
+      (Fixations < 60 ms do not exist because the Tobii I-VT filter already merged/discarded them.)
+    statistics_conventions:
+      sd: sample standard deviation (ddof = 1)
+      cv: sd / mean (dimensionless)
+      skew: adjusted Fisher-Pearson skewness, scipy.stats.skew(x, bias=False)
+      quantiles: numpy default (linear interpolation)
+      spearman: scipy.stats.spearmanr, rho only
+      ols: numpy.polyfit(x, y, 1) -> (slope, intercept)
+      proportions: count / denominator; NaN if denominator is 0
+  task_window:
+    t0_ms: min(start_ms) over all events (Fixation + Saccade) of the task
+    t1_ms: max(end_ms) over all events of the task
+    note: >-
+      The stimulus onset/offset is not in the gaze files; the window is defined by the events
+      that carry the task label. It includes blinks/track-loss gaps inside the task.
+
+  # Stimulus geometry measured from datasets/BEGAD_Dataset/stimuli/*.png (ink projection, threshold
+  # grey < 128). Media px of fix_x_mcs/fix_y_mcs equal PNG px (stimuli.csv: file size == media size).
+  # Used ONLY for normalisation and line/row assignment; tuned on geometry, never on group.
+  stimulus_geometry:
+    KD_demo:
+      media_w: 748
+      media_h: 564
+      text_left: 36
+      text_right: 720
+      line_y: [42.5, 171.5, 294.0, 418.5, 541.5]          # 5 rows x 5 numbers
+      line_spacing: 123.75
+    KD_1:
+      media_w: 746
+      media_h: 566
+      text_left: 29
+      text_right: 702
+      line_y: [62.5, 130.5, 196.5, 262.5, 328.5, 390.5, 457.5, 527.5]   # 8 rows x 5 numbers
+      line_spacing: 66.0
+    KD_2:
+      media_w: 744
+      media_h: 525
+      text_left: 38
+      text_right: 694
+      line_y: [20.5, 82.5, 144.5, 207.5, 277.0, 338.5, 398.5, 466.0]
+      line_spacing: 62.0
+    KD_3:
+      media_w: 737
+      media_h: 508
+      text_left: 18
+      text_right: 705
+      line_y: [110.5, 142.0, 174.5, 205.0, 234.5, 267.0, 297.5, 332.5]
+      line_spacing: 31.5
+    lukeminen_harj:
+      media_w: 950
+      media_h: 417
+      text_left: 51
+      text_right: 876
+      line_y: [50.0, 139.5, 185.5, 230.5, 276.5, 320.5]   # title + 5 body lines
+      line_spacing: 46.0
+    lukeminen_1:
+      media_w: 918
+      media_h: 917
+      text_left: 46
+      text_right: 875
+      line_y: [33.0, 79.0, 124.0, 170.0, 215.0, 261.5, 307.0, 352.5, 400.0, 443.5,
+               489.0, 534.5, 580.0, 625.5, 672.0, 715.5, 761.5, 809.0, 853.5, 900.0]   # 20 lines, 3 paragraphs
+      line_spacing: 45.5
+    derived:
+      text_w: text_right - text_left   # W_text
+      line_spacing: median of consecutive differences of line_y (values above)
+
+  # Fixation-to-fixation transitions (the basis of every line-based feature)
+  transitions:
+    definition: >-
+      For k = 1..n-1 a transition goes from F_k to F_{k+1} (consecutive Fixation rows of the same
+      task; saccade rows, blinks and dropped fixations between them are ignored).
+      dx_k = fix_x_mcs(F_{k+1}) - fix_x_mcs(F_k); dy_k = fix_y_mcs(F_{k+1}) - fix_y_mcs(F_k)
+      (media px, y grows downward). dist_k = sqrt(dx_k^2 + dy_k^2).
+    classes: >-
+      Each transition gets exactly one class, tested in this order:
+      1. return_sweep (RS): dx_k < -rs_dx_frac * W_text AND dy_k > rs_dy_min_frac * line_spacing
+      2. interline_regression (ILR): dy_k < ilr_dy_frac * line_spacing
+      3. refixation: dist_k < refix_dist_frac * media_w
+      4. regression: dx_k < 0
+      5. progressive: dx_k >= 0
+    params:
+      rs_dx_frac: 0.4          # leftward jump > 40% of the text width
+      rs_dy_min_frac: -0.5     # not more than half a line UPWARD (allows vertical tracker error)
+      ilr_dy_frac: -1.0        # upward jump > one full line spacing
+      refix_dist_frac: 0.04    # 30-38 px = about 0.8-1.0 deg at the median 38.7 px/deg
+    validation: see feature_design.md section 4 (RS count vs number of rows/lines)
+
+  pupil:
+    sample_valid: pupil value > 0 AND matching validity code <= 1 (start_pupil_left with start_validity_left, etc.)
+    eye_value_per_event: >-
+      pupil_L = mean of the valid values among {start_pupil_left, end_pupil_left}; NaN if none valid.
+      Same for pupil_R.
+    event_pupil: mean of the non-NaN values among {pupil_L, pupil_R}; NaN if both NaN
+    session_pupil_median: median of event_pupil over all Fixation rows of the 6 tasks (non-NaN)
+    note: Pupil is single-sample at event start/end; no within-fixation trace exists.
+
+  gaps:
+    definition: >-
+      Within one task, for consecutive events (Fixation and Saccade together, sorted) gap_i =
+      start_ms(e_{i+1}) - end_ms(e_i). Gaps are never computed across task boundaries.
+      A gap is time without usable samples (blink, track loss, or a fixation dropped by
+      preprocessing for missing media coordinates).
+    blink_gap_ms: [75, 500]    # inclusive; blink-like gap
+    long_loss_gap_ms: 500      # gap > 500 ms = long loss / looking away
+    total_task_time_ms: sum over the 6 tasks of (t1_ms - t0_ms)   # internal denominator, not an output column
+
+  min_events_defaults:
+    fixations_for_distribution_stats: 10
+    fixations_for_skew: 20
+    transitions_for_proportions: 9          # i.e. >= 10 fixations
+    progressive_transitions: 5
+    regression_transitions: 3
+    return_sweeps: 2
+    saccades: 10
+    valid_pupil_fixations: 10
+
+  missing_value_policy: >-
+    A value is NaN when its min_events condition is not met, when a required input column is NaN
+    for all eligible events (e.g. 2-row-export sessions have amplitude_deg NaN on every saccade row), or when the
+    task has no events at all. NaN is written as-is: no imputation, no zero filling, no carrying
+    over from other tasks. Events with a NaN in an input column needed by a feature are excluded
+    from that feature only.
+
+# ---------------------------------------------------------------------------
+# Task families (each yields 6 columns: <name>__<trial_id>)
+# ---------------------------------------------------------------------------
+task_families:
+
+  # ---- A. Task time and fixation count ----
+  - name: task_duration_s
+    family: timing
+    scope: task
+    formula: (t1_ms - t0_ms) / 1000
+    unit: s
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: 1 event of the task
+    missing_value_handling: NaN only if the task has no events
+    rationale: >-
+      KD card time is the standard KD outcome; prolonged in AD/MCI, PD, MS, concussion. Total reading
+      time for the text tasks. Fixation count (not rate) is kept with it; fixation rate = count/duration
+      is excluded as an exact transform.
+    refs: [Galetta 2017, Lin 2014, Hainline 2017, Rizzo 2016, Shah 2026]
+
+  - name: fix_count
+    family: timing
+    scope: task
+    formula: n = number of Fixation rows of the task
+    unit: count
+    required_inputs: [trial_id, event_type]
+    min_events: 1 event of the task (0 fixations gives 0)
+    missing_value_handling: NaN only if the task has no events
+    rationale: >-
+      More fixations per card/text in AD/MCI and more saccades per KD card in MS/concussion.
+      Stimulus is fixed per task, so the count is fixations per item/text.
+    refs: [Fernandez 2013, Li 2024, Hainline 2017, Rizzo 2016]
+
+  # ---- B. Fixation duration distribution ----
+  - name: fix_dur_mean
+    family: fixation_duration
+    scope: task
+    formula: mean(duration_ms of F_1..F_n)
+    unit: ms
+    required_inputs: [event_type, duration_ms]
+    min_events: 10 fixations
+    missing_value_handling: NaN if n < 10
+    rationale: >-
+      Longer fixations in AD sentence reading and visual search, shorter in MCI oral reading; PD longer.
+      Median excluded (Spearman 0.97 with mean in lukeminen_1).
+    refs: [Fernandez 2013, Shah 2026, Tsitsi 2023, Pereira 2020, Hannonen 2022]
+
+  - name: fix_dur_cv
+    family: fixation_duration
+    scope: task
+    formula: sd(duration_ms of fixations) / mean(duration_ms of fixations)
+    unit: ratio
+    required_inputs: [event_type, duration_ms]
+    min_events: 10 fixations
+    missing_value_handling: NaN if n < 10
+    rationale: >-
+      Variability of fixation duration (SD larger in PD readers). CV chosen over SD because SD tracks the
+      mean (rho 0.67-0.77) while CV does not (|rho| <= 0.25).
+    refs: [Tsitsi 2023, Stock 2020]
+
+  - name: fix_dur_skew
+    family: fixation_duration
+    scope: task
+    formula: scipy.stats.skew(duration_ms of fixations, bias=False)
+    unit: dimensionless
+    required_inputs: [event_type, duration_ms]
+    min_events: 20 fixations
+    missing_value_handling: NaN if n < 20
+    rationale: >-
+      Shape of the right tail (slow processing episodes) independent of location/scale. Replaces an
+      ex-Gaussian tau, whose fit was degenerate in this data (see design note).
+    refs: [Fernandez 2013, Tsitsi 2023]
+
+  - name: fix_short_prop
+    family: fixation_duration
+    scope: task
+    formula: count(fixations with duration_ms < 150) / n
+    unit: proportion
+    required_inputs: [event_type, duration_ms]
+    min_events: 10 fixations
+    missing_value_handling: NaN if n < 10
+    rationale: >-
+      Short fixations reflect skimming / reduced processing reported in MCI oral reading. The 150 ms
+      cut is a descriptor of the distribution, not a filter: no fixation is removed.
+    refs: [Shah 2026]
+
+  - name: fix_long_prop
+    family: fixation_duration
+    scope: task
+    formula: count(fixations with duration_ms >= 500) / n
+    unit: proportion
+    required_inputs: [event_type, duration_ms]
+    min_events: 10 fixations
+    missing_value_handling: NaN if n < 10
+    rationale: >-
+      Effortful/very long fixations (longer gaze durations in AD; longer fixations on distractors).
+      Highest correlation with fix_dur_mean 0.86 (< 0.95).
+    refs: [Fernandez 2013, Fernandez 2014, Camargo 2022]
+
+  # ---- C. Saccade events (Tobii saccade rows) ----
+  - name: sacc_amp_mean
+    family: saccade
+    scope: task
+    formula: mean(amplitude_deg) over Saccade rows with non-NaN amplitude_deg
+    unit: deg
+    required_inputs: [event_type, amplitude_deg]
+    min_events: 10 saccades with non-NaN amplitude_deg
+    missing_value_handling: NaN if fewer than 10; NaN when amplitude_deg is not exported (2-row-export sessions)
+    rationale: >-
+      Saccade shortening CN > MCI > AD in the Finnish KD cohort; shorter outgoing saccades in AD
+      reading; smaller saccades in schizophrenia free viewing. Median and the fixation-row
+      saccadic_amplitude are alternative definitions of the same quantity and were not kept.
+    refs: [Hannonen 2022, Fernandez 2013, Silberg 2019]
+
+  - name: sacc_small_prop
+    family: saccade
+    scope: task
+    formula: count(Saccade rows with amplitude_deg < 1.0) / count(Saccade rows with non-NaN amplitude_deg)
+    unit: proportion
+    required_inputs: [event_type, amplitude_deg]
+    min_events: 10 saccades with non-NaN amplitude_deg
+    missing_value_handling: NaN if fewer than 10; NaN when amplitude_deg is not exported
+    rationale: >-
+      Share of small (< 1 deg) saccades: corrective/multistep saccades and hypometria (PD, ASD dysmetria).
+      No saccade is removed; amplitude 0 one-sample saccades count as small.
+    refs: [Li 2024, Johnson 2016, Hannonen 2022]
+
+  - name: sacc_dur_mean
+    family: saccade
+    scope: task
+    formula: mean(duration_ms) over all Saccade rows of the task
+    unit: ms
+    required_inputs: [event_type, duration_ms]
+    min_events: 10 saccades
+    missing_value_handling: NaN if fewer than 10 saccades
+    rationale: Saccade duration fell CN > MCI > AD (27.1/25.3/24.8 ms) in KD.
+    refs: [Hannonen 2022, Rizzo 2016]
+
+  - name: sacc_dur_cv
+    family: saccade
+    scope: task
+    formula: sd(duration_ms) / mean(duration_ms) over all Saccade rows
+    unit: ratio
+    required_inputs: [event_type, duration_ms]
+    min_events: 10 saccades
+    missing_value_handling: NaN if fewer than 10 saccades
+    rationale: More variable saccade duration in PD during exploration.
+    refs: [Li 2024]
+
+  - name: sacc_vel_mean
+    family: saccade
+    scope: task
+    formula: >-
+      mean over Saccade rows with non-NaN amplitude_deg and duration_ms > 0 of
+      amplitude_deg / (duration_ms / 1000)
+    unit: deg/s
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: 10 eligible saccades
+    missing_value_handling: NaN if fewer than 10; NaN when amplitude_deg is not exported
+    rationale: >-
+      Average (not peak) saccade velocity; peak velocity and the sample-level main sequence need raw
+      samples. Mean of per-saccade ratios, not mean amp / mean dur, so not an algebraic transform of the
+      two features above (rho 0.74-0.83 with amplitude, 0.10-0.28 with duration).
+    refs: [Rizzo 2016, Hannonen 2022]
+
+  # ---- D. Line-based reading/scanning structure (fixation transitions; see globals.transitions) ----
+  - name: rs_count
+    family: line_structure
+    scope: task
+    formula: number of transitions classified return_sweep
+    unit: count
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 9 transitions (10 fixations)
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      Line changes; values above the number of lines indicate line re-reading, below indicate skipped
+      rows/lines or loss. Validated against row/line counts from the PNGs (median equals expected for
+      KD_demo/KD_1/KD_2/KD_3; 16 of 17 detectable lines in lukeminen_1). A rate (count/duration) is
+      excluded as an exact transform.
+    refs: [Christofalos 2024, Rayner 1998, Hainline 2017]
+
+  - name: regression_prop
+    family: line_structure
+    scope: task
+    formula: count(regression transitions) / (n_transitions - count(return_sweep transitions))
+    unit: proportion
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 9 transitions
+    missing_value_handling: NaN if fewer than 9 transitions or denominator 0
+    rationale: >-
+      Within-line leftward saccades (regressions); more regressions in AD and schizophrenia reading;
+      MCI inconclusive. The progressive share is 1 - regression - refixation - ILR and is therefore
+      not a feature.
+    refs: [Fernandez 2013, Whitford 2023, Shah 2026, Stock 2020]
+
+  - name: refix_prop
+    family: line_structure
+    scope: task
+    formula: count(refixation transitions) / (n_transitions - count(return_sweep transitions))
+    unit: proportion
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 9 transitions
+    missing_value_handling: NaN if fewer than 9 transitions or denominator 0
+    rationale: >-
+      Re-fixation of about the same location (< ~1 deg), a within-word refixation proxy; AD has
+      fewer single-fixation words; refixation patterns separated MCI in a classifier.
+    refs: [Fernandez 2013, Lagun 2011]
+
+  - name: ilr_prop
+    family: line_structure
+    scope: task
+    formula: count(interline_regression transitions) / (n_transitions - count(return_sweep transitions))
+    unit: proportion
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 9 transitions
+    missing_value_handling: NaN if fewer than 9 transitions or denominator 0
+    rationale: >-
+      Jumps of more than one line/row upward: re-reading of earlier lines (second-pass reading in AD,
+      re-reading episodes in MCI).
+    refs: [Fernandez 2013, Shah 2026]
+
+  - name: prog_amp_px
+    family: line_structure
+    scope: task
+    formula: mean(dx_k) over progressive transitions
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 5 progressive transitions
+    missing_value_handling: NaN if fewer than 5
+    rationale: >-
+      Forward saccade length along the line (shorter outgoing saccades in AD). A long-forward-saccade
+      skipping proxy (share of dx > 0.15 W_text) was excluded: rho 0.93 with this feature.
+    refs: [Fernandez 2013, Rayner 1998]
+
+  - name: reg_amp_px
+    family: line_structure
+    scope: task
+    formula: mean(-dx_k) over regression transitions
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 3 regression transitions
+    missing_value_handling: NaN if fewer than 3
+    rationale: Size of within-line regressions (short corrective vs long re-reading regressions).
+    refs: [Fernandez 2013, Whitford 2023]
+
+  - name: line_dev
+    family: line_structure
+    scope: task
+    formula: mean(|dy_k| / line_spacing) over progressive transitions
+    unit: line spacings
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 5 progressive transitions
+    missing_value_handling: NaN if fewer than 5
+    rationale: >-
+      Vertical scatter while moving along a row/line; analogue of the larger saccade-endpoint deviation
+      in KD after concussion. Also sensitive to tracker vertical noise (see quality features).
+    refs: [Rizzo 2016]
+
+  - name: rs_landing_x
+    family: line_structure
+    scope: task
+    formula: mean over return_sweep transitions k of (fix_x_mcs(F_{k+1}) - text_left) / W_text
+    unit: fraction of text width
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 2 return sweeps
+    missing_value_handling: NaN if fewer than 2 return sweeps
+    rationale: Return-sweep undershoot (landing to the right of the line start); targeting errors in schizophrenia.
+    refs: [Christofalos 2024]
+
+  - name: rs_launch_x
+    family: line_structure
+    scope: task
+    formula: mean over return_sweep transitions k of (text_right - fix_x_mcs(F_k)) / W_text
+    unit: fraction of text width
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 2 return sweeps
+    missing_value_handling: NaN if fewer than 2 return sweeps
+    rationale: >-
+      How early the line/row is left before its end: a line-final skipping proxy (more skipping in AD
+      and MCI) that needs no word annotation. Uncorrelated with landing (|rho| <= 0.17).
+    refs: [Fernandez 2013, Shah 2026]
+
+  - name: rs_corrective_prop
+    family: line_structure
+    scope: task
+    formula: >-
+      Among return_sweep transitions k that have a following transition k+1: proportion for which
+      transition k+1 has dx_{k+1} < 0 and is not itself a return_sweep (corrective leftward saccade
+      after landing).
+    unit: proportion
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 2 return sweeps with a following transition
+    missing_value_handling: NaN if fewer than 2
+    rationale: Corrective saccades after return sweeps (more in schizophrenia multi-line reading).
+    refs: [Christofalos 2024]
+
+  - name: rs_landing_fixdur
+    family: line_structure
+    scope: task
+    formula: mean over return_sweep transitions k of duration_ms(F_{k+1}); landings with NaN duration_ms are dropped before the min_events check
+    unit: ms
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, duration_ms, start_ms, end_ms]
+    min_events: 2 return sweeps
+    missing_value_handling: NaN if fewer than 2 return sweeps
+    rationale: >-
+      Duration of the line-initial fixation (re-orientation after the sweep); rho with fix_dur_mean
+      only 0.19-0.44.
+    refs: [Christofalos 2024, Rayner 1998]
+
+  - name: fix_per_line_median
+    family: line_structure
+    scope: task
+    formula: >-
+      Let k_1 < ... < k_m be the indices of return_sweep transitions. Segment j has k_{j+1} - k_j
+      fixations (from landing fixation F_{k_j+1} to launch fixation F_{k_{j+1}}, inclusive).
+      Value = median of the m-1 segment lengths.
+    unit: fixations per line
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 2 return sweeps (>= 1 complete segment)
+    missing_value_handling: NaN if fewer than 2 return sweeps
+    rationale: >-
+      Fixations per completed line/row (more fixations in AD/MCI, more saccades per KD row in MS).
+      Median over complete lines, so not fix_count / rs_count (rho with fix_count 0.52-0.74).
+    refs: [Fernandez 2013, Hainline 2017, Li 2024]
+
+  # ---- E. Spatial scanpath ----
+  - name: scanpath_norm
+    family: scanpath
+    scope: task
+    formula: sum(dist_k over all transitions) / W_text
+    unit: text widths
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 9 transitions
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: Scanpath length; KD slowing comes with more and longer scanning. rho with fix_count 0.65-0.80.
+    refs: [Rizzo 2016, Hainline 2017, Wang 2022]
+
+  - name: spatial_entropy
+    family: scanpath
+    scope: task
+    formula: >-
+      line_idx = argmin_j |fix_y_mcs - line_y[j]|; col_idx = clip(floor((fix_x_mcs - text_left) / W_text * 8), 0, 7).
+      p_c = share of fixations in cell c = (line_idx, col_idx); H = -sum p_c log2 p_c / log2(n_lines * 8).
+    unit: normalised entropy (0-1)
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 fixations
+    missing_value_handling: NaN if n < 10
+    rationale: >-
+      Spread of fixations over the stimulus grid (rows/lines x 8 columns): low values = attention
+      concentrated on few regions; entropy measures used in RAN; reduced fixation of informative regions in AD.
+    refs: [Wang 2022, Tokushige 2023, Silberg 2019]
+
+  - name: dir_entropy
+    family: scanpath
+    scope: task
+    formula: >-
+      angle_k = atan2(dy_k, dx_k) in degrees mod 360 (0 = right, 90 = down); sector = floor(angle_k / 45) in 0..7;
+      p_s = share of transitions in sector s; H = -sum p_s log2 p_s / 3.
+    unit: normalised entropy (0-1)
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 9 transitions
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      Orderliness of the scan direction (left-to-right reading vs disorganised scanning); saccade
+      orientation patterns separated MCI.
+    refs: [Lagun 2011, Wang 2022]
+
+  - name: revisit_prop
+    family: scanpath
+    scope: task
+    note: user-requested family
+    formula: >-
+      Same AOI grid as spatial_entropy: line_idx = argmin_j |fix_y_mcs - line_y[j]|;
+      col_idx = clip(floor((fix_x_mcs - text_left) / W_text * 8), 0, 7); cell = (line_idx, col_idx).
+      A visit is a maximal run of consecutive fixations (task order: start_ms, then end_ms) in the same cell.
+      revisit_prop = count(visits whose cell was already visited by an earlier visit) / count(visits).
+      (Adjacent visits always differ, so "earlier non-adjacent" equals "cell appeared in any earlier visit".)
+    unit: proportion
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: 10 fixations
+    missing_value_handling: NaN if fewer than 10 fixations (with non-NaN x, y) or 0 visits. No imputation.
+    rationale: >-
+      Re-reading or revisiting of already-inspected text/number regions. MCI showed more re-reading
+      episodes (Shah 2026) and AD more second-pass fixations (Fernandez 2013). Differs from refix_prop
+      (consecutive fixations only) and from regression_prop/ilr_prop (direction only, regardless of
+      whether the target was seen before).
+    refs: [Shah 2026, Fernandez 2013]
+
+  # ---- F. Pupil (single-sample start/end values; see globals.pupil) ----
+  - name: pupil_rel
+    family: pupil
+    scope: task
+    formula: median(event_pupil over the task's fixations) / session_pupil_median
+    unit: ratio
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right,
+                      start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: 10 fixations with non-NaN event_pupil
+    missing_value_handling: NaN if fewer than 10
+    rationale: >-
+      Task-related pupil level relative to the person's own session level (cognitive load). Absolute
+      task pupil was excluded: rho 0.96-0.99 across tasks and with the session median.
+    refs: [Shah 2025, El Haj 2022, Tokushige 2023]
+
+  - name: pupil_cv
+    family: pupil
+    scope: task
+    formula: sd(event_pupil over fixations) / mean(event_pupil over fixations)
+    unit: ratio
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right,
+                      start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: 10 fixations with non-NaN event_pupil
+    missing_value_handling: NaN if fewer than 10
+    rationale: Pupil-size variation was the strongest gaze feature in the KD+reading classifier.
+    refs: [Shah 2025]
+
+  - name: pupil_slope
+    family: pupil
+    scope: task
+    formula: >-
+      OLS slope of event_pupil (mm) on t = (start_ms - t0_ms) / 1000 over the task's fixations with
+      non-NaN event_pupil and non-NaN start_ms (pairs masked jointly before OLS and the min_events check), divided by session_pupil_median, times 100.
+    unit: percent of session median per s
+    required_inputs: [event_type, start_ms, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right,
+                      start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: 10 fixations with non-NaN event_pupil
+    missing_value_handling: NaN if fewer than 10
+    rationale: >-
+      Drift of pupil size during the task (sustained load vs habituation); reduced task-evoked
+      modulation in AD. Not a stimulus-locked evoked response (no onset events).
+    refs: [El Haj 2022, Tokushige 2023]
+
+  # ---- G. Added BEGAD_Working (69-feature) families ---------------------------------
+  # 49 families that were missing from the 205-column catalogue. 41 apply to all six tasks,
+  # 4 to the reading tasks only and 4 to the King-Devick tasks only. Existing families above
+  # are unchanged and keep their order. See .agent-army/notes/new_features_49_engineer.md.
+
+  - name: saccade_count
+    family: saccade
+    scope: task
+    formula: number of Saccade rows of the task
+    unit: count
+    required_inputs: [trial_id, event_type]
+    min_events: 1 event of the task (0 saccades gives 0)
+    missing_value_handling: NaN only if the task has no events
+    rationale: >-
+      Number of saccades per stimulus (KD card or text); more saccades per KD card are reported in
+      MS/concussion, and the count is a basic scanpath descriptor. Not an exact transform of any kept
+      feature because sacc_amp/dur features are distributional.
+    refs: [Hainline 2017, Rizzo 2016]
+
+  - name: fixation_onset_latency_ms
+    family: fixation_timing
+    scope: task
+    formula: >-
+      start_ms(F_1) - t0, where F_1 is the first fixation by start time and
+      t0 = min(start_ms) over all Fixation and Saccade events of the task
+    unit: ms
+    required_inputs: [event_type, start_ms]
+    min_events: 1 fixation
+    missing_value_handling: NaN if the task has no fixation or no non-NaN fixation start_ms
+    rationale: >-
+      Delay from the first retained task event to the first fixation onset. This is relative to the
+      first task event, NOT to stimulus onset (onset is not present in the gaze files), so it is a
+      recording-relative onset latency, not a stimulus reaction time.
+    refs: []
+
+  - name: fixation_first_duration_ms
+    family: fixation_duration
+    scope: task
+    formula: duration_ms of the first fixation by start time (all fixations, not only valid-coordinate ones)
+    unit: ms
+    required_inputs: [event_type, start_ms, duration_ms]
+    min_events: 1 fixation with non-NaN start_ms
+    missing_value_handling: >-
+      NaN if there is no fixation with non-NaN start_ms or if the first fixation's duration_ms is
+      NaN; the feature does NOT advance to the next fixation with a valid duration
+    rationale: >-
+      Duration of the first fixation of the stimulus (early/global processing); first-fixation
+      durations differ in AD reading and in KD scanning.
+    refs: [Fernandez 2013, Shah 2026, Tsitsi 2023, Pereira 2020, Hannonen 2022]
+
+  - name: fixation_last_duration_ms
+    family: fixation_duration
+    scope: task
+    formula: duration_ms of the last fixation by start time (all fixations, not only valid-coordinate ones)
+    unit: ms
+    required_inputs: [event_type, start_ms, duration_ms]
+    min_events: 1 fixation with non-NaN start_ms
+    missing_value_handling: >-
+      NaN if there is no fixation with non-NaN start_ms or if the last fixation's duration_ms is
+      NaN; the feature does NOT step back to the previous fixation with a valid duration
+    rationale: >-
+      Duration of the last fixation of the stimulus (late/checksum processing); together with the
+      first duration it describes the temporal edges of the scanpath.
+    refs: [Fernandez 2013, Shah 2026, Tsitsi 2023, Pereira 2020, Hannonen 2022]
+
+  - name: fixation_x_iqr_norm
+    family: fixation_spatial
+    scope: task
+    formula: p75 - p25 (numpy linear quantiles) of fix_x_mcs / media_w over valid-coordinate fixations
+    unit: fraction of media width
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN fix_x_mcs and fix_y_mcs
+    rationale: >-
+      Horizontal spread of fixations independent of absolute screen size. Reduced horizontal exploration
+      is a spatial scanning descriptor in AD and schizophrenia; it is scale-free because of the
+      media-width normalisation.
+    refs: [Wang 2022, Tokushige 2023, Silberg 2019]
+
+  - name: fixation_centroid_distance_from_center_frac_diag
+    family: fixation_spatial
+    scope: task
+    formula: >-
+      dx = mean(fix_x_mcs) - media_w/2; dy = mean(fix_y_mcs) - media_h/2;
+      value = sqrt(dx^2 + dy^2) / sqrt(media_w^2 + media_h^2); media_w/media_h from globals.stimulus_geometry
+    unit: fraction of media diagonal
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN fix_x_mcs and fix_y_mcs
+    rationale: >-
+      How far the fixation centroid is from the stimulus center (fraction of the diagonal). Captures
+      peripheral viewing / reduced central fixation; scale-free across tasks and screens.
+    refs: [Wang 2022, Silberg 2019]
+
+  - name: fixation_grid_occupancy_ratio
+    family: fixation_spatial
+    scope: task
+    formula: >-
+      cx = clip(floor(3 * fix_x_mcs / media_w), 0, 2); cy = clip(floor(3 * fix_y_mcs / media_h), 0, 2);
+      value = number of distinct 3x3 cells (cx, cy) containing at least one fixation / 9
+    unit: ratio (0-1)
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN fix_x_mcs and fix_y_mcs
+    rationale: >-
+      Fraction of a 3x3 stimulus grid that is looked at at least once: a coarse measure of spatial
+      coverage complementary to the distributional entropy of the current catalogue.
+    refs: [Wang 2022, Tokushige 2023]
+
+  - name: fixation_xy_correlation
+    family: fixation_spatial
+    scope: task
+    formula: Pearson r between fix_x_mcs / media_w and fix_y_mcs / media_h over valid-coordinate fixations
+    unit: dimensionless (r)
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations with non-constant normalized x and y
+    missing_value_handling: NaN if fewer than 10 fixations or either normalized coordinate has zero variance
+    rationale: >-
+      Diagonal structure of the scanpath (e.g. top-left to bottom-right drift). A correlation
+      summarises whether vertical and horizontal exploration are coupled; undefined for a degenerate
+      one-dimensional scanpath.
+    refs: [Wang 2022, Lagun 2011]
+
+  - name: pre_fixation_saccade_amplitude_p10_deg
+    family: saccade_amplitude_proxy
+    scope: task
+    formula: >-
+      10th percentile (numpy linear) of saccadic_amplitude over fixation rows with non-NaN value
+      (the fixation-attached incoming saccade)
+    unit: deg
+    required_inputs: [event_type, saccadic_amplitude]
+    min_events: 10 non-NaN fixation-row amplitudes
+    missing_value_handling: NaN if fewer than 10 non-NaN values
+    rationale: >-
+      Lower tail of the incoming-saccade amplitude distribution (small corrective saccades). The
+      Saccade-row amplitude and the fixation-attached saccadic_amplitude are alternative definitions
+      of the same construct.
+    refs: [Hannonen 2022, Fernandez 2013, Silberg 2019]
+
+  - name: pre_fixation_saccade_amplitude_p90_deg
+    family: saccade_amplitude_proxy
+    scope: task
+    formula: >-
+      90th percentile (numpy linear) of saccadic_amplitude over fixation rows with non-NaN value
+      (the fixation-attached incoming saccade)
+    unit: deg
+    required_inputs: [event_type, saccadic_amplitude]
+    min_events: 10 non-NaN fixation-row amplitudes
+    missing_value_handling: NaN if fewer than 10 non-NaN values
+    rationale: >-
+      Upper tail of the incoming-saccade amplitude distribution (large return sweeps/line jumps);
+      complements the lower tail and the mean of the same distribution.
+    refs: [Hannonen 2022, Fernandez 2013, Silberg 2019]
+
+  - name: pre_fixation_saccade_amplitude_trend_rho
+    family: saccade_amplitude_proxy
+    scope: task
+    formula: >-
+      Spearman rho between fixation ordinal 1..m and saccadic_amplitude, where m is the number of
+      fixation rows with non-NaN saccadic_amplitude (task order)
+    unit: rho
+    required_inputs: [event_type, saccadic_amplitude]
+    min_events: 10 non-NaN fixation-row amplitudes with non-constant amplitude
+    missing_value_handling: NaN if fewer than 10 non-NaN values or all amplitudes are equal
+    rationale: >-
+      Within-task monotonic trend of incoming saccade size (fatigue/adaptation or progressive strategy
+      change during the card/text). Non-parametric, so robust to the heavy return-sweep tail.
+    refs: [Hannonen 2022, Rizzo 2016]
+
+  - name: fixation_transition_amplitude_median_px
+    family: fixation_transition
+    scope: task
+    formula: >-
+      median of d_k over the n_trans transitions between consecutive valid-coordinate fixations,
+      d_k = hypot(dx_k, dy_k); dx_k = fix_x_mcs(F_{k+1}) - fix_x_mcs(F_k), dy_k likewise
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 9 transitions (10 valid-coordinate fixations)
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      Typical fixation-to-fixation jump length; the median complements the mean and is robust to a few
+      very large return sweeps.
+    refs: [Rizzo 2016, Hainline 2017, Lagun 2011]
+
+  - name: fixation_transition_amplitude_p90_px
+    family: fixation_transition
+    scope: task
+    formula: 90th percentile (numpy linear) of d_k over transitions between consecutive valid-coordinate fixations
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 9 transitions (10 valid-coordinate fixations)
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      Upper tail of inter-fixation jumps (return sweeps and line changes); a scanpath-length tail
+      descriptor independent of the mean.
+    refs: [Rizzo 2016, Hainline 2017, Lagun 2011]
+
+  - name: fixation_transition_amplitude_p10_px
+    family: fixation_transition
+    scope: task
+    formula: 10th percentile (numpy linear) of d_k over transitions between consecutive valid-coordinate fixations
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 9 transitions (10 valid-coordinate fixations)
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      Lower tail of inter-fixation jumps (small corrective/refixation movements); complements the
+      upper tail and the median of the same distribution.
+    refs: [Rizzo 2016, Hainline 2017, Lagun 2011]
+
+  - name: fixation_transition_dx_sd_px
+    family: fixation_transition
+    scope: task
+    formula: sample SD (ddof=1) of dx_k over transitions between consecutive valid-coordinate fixations
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 9 transitions (10 valid-coordinate fixations)
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      Variability of signed horizontal jumps (mix of progressive saccades, regressions and return
+      sweeps). Captures irregularity of horizontal scanning that a mean would cancel out.
+    refs: [Lagun 2011, Wang 2022]
+
+  - name: fixation_transition_amplitude_trend_rho
+    family: fixation_transition
+    scope: task
+    formula: Spearman rho between transition ordinal 1..n_trans and d_k over consecutive valid-coordinate fixations
+    unit: rho
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 9 transitions with non-constant d_k
+    missing_value_handling: NaN if fewer than 9 transitions or all d_k are equal
+    rationale: >-
+      Within-task monotonic trend of jump length (progressive shrinking/growing of scan amplitude);
+      a strategy/fatigue descriptor independent of the mean jump length.
+    refs: [Rizzo 2016, Wang 2022]
+
+  - name: fixation_transition_dy_mean_px
+    family: fixation_transition
+    scope: task
+    formula: mean(dy_k) over transitions between consecutive valid-coordinate fixations (signed; y grows downward)
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 9 transitions (10 valid-coordinate fixations)
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      Signed mean vertical displacement: positive for downward re-reading/line progression, negative
+      for upward backtracking. Directional counterpart of the unsigned amplitude features.
+    refs: [Lagun 2011, Hainline 2017]
+
+  - name: fixation_transition_speed_mean_px_s
+    family: fixation_transition
+    scope: task
+    formula: >-
+      mean(d_k / (g_k / 1000)) over transitions with g_k > 0, where d_k is the distance between
+      consecutive valid-coordinate fixations and
+      g_k = start_ms(F_{k+1}) - (start_ms(F_k) + duration_ms(F_k)); the duration-based endpoint is
+      used because end_ms is the final retained sample, 3-4 ms before the event end
+    unit: media px/s
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: 9 transitions with g_k > 0 (the minimum is applied after filtering positive gaps)
+    missing_value_handling: NaN if fewer than 9 transitions have a positive gap
+    rationale: >-
+      Inter-fixation displacement speed. g was not defined by the old catalogue; reverse-engineering
+      against BEGAD_Working features.csv showed the duration-based endpoint
+      start(F_{k+1}) - (start(F_k) + duration(F_k)), not start-to-start and not end_ms. This
+      reproduced all 205 old sessions exactly for tasks 1/3/4/5/7/9.
+    refs: [Rizzo 2016, Hainline 2017]
+
+  - name: fixation_grid_transition_conditional_entropy_bits
+    family: scanpath_sequence
+    scope: task
+    formula: >-
+      Same 3x3 normalized grid as fixation_grid_occupancy_ratio. For consecutive fixation cell pairs
+      (c_k, c_{k+1}), k = 1..n_trans: H(next|current) = -sum_c p(c) sum_c' p(c'|c) log2 p(c'|c),
+      with p(c) and p(c'|c) estimated over the n_trans current cells.
+    unit: bits
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 9 transitions (10 valid-coordinate fixations)
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      Predictability of the next grid cell given the current one: low values mean stereotyped
+      cell-to-cell transitions (orderly scanning), high values mean unstructured jumps.
+    refs: [Lagun 2011, Wang 2022]
+
+  - name: scanpath_path_area_norm
+    family: scanpath_sequence
+    scope: task
+    formula: >-
+      x = fix_x_mcs / media_w, y = fix_y_mcs / media_h; close the polygon F_1..F_m and
+      value = abs(0.5 * sum_i (x_i*y_{i+1} - x_{i+1}*y_i)) with (m+1 -> 1)
+    unit: fraction of media area
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 9 transitions (10 valid-coordinate fixations)
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      Area enclosed by the fixation polyline as a fraction of media area: how much of the stimulus
+      space the scanpath spans, complementary to path length and grid occupancy.
+    refs: [Wang 2022, Lagun 2011]
+
+  - name: pupil_skewness
+    family: pupil
+    scope: task
+    formula: >-
+      Rebuild the legacy retained two-row-per-event sequence (start sample then end sample of every
+      Fixation and Saccade event, sorted by timestamp, one row per unique timestamp); per row compute
+      the two-eye pupil value = mean of the valid eye samples (pupil > 0 and validity <= 1, NaN if
+      neither eye is valid); value = scipy.stats.skew(row_pupil, bias=True) (population moments
+      m3/m2^1.5) over the non-NaN rows
+    unit: dimensionless
+    required_inputs: [event_type, start_ms, end_ms, start_pupil_left, end_pupil_left,
+                      start_pupil_right, end_pupil_right, start_validity_left, end_validity_left,
+                      start_validity_right, end_validity_right]
+    min_events: 10 retained sample rows with non-NaN two-eye pupil
+    missing_value_handling: >-
+      NaN if fewer than 10 rows; NaN if the non-NaN values are constant (scipy returns NaN for a
+      zero-variance sample)
+    rationale: >-
+      Shape of the pupil-size distribution across the task (slow processing episodes). Legacy used
+      the full retained row sequence of both Fixation and Saccade events, not one value per fixation;
+      population (biased) moments follow the old definition. The two-eye validity rule follows
+      globals.pupil because the legacy files have no invalid samples to distinguish variants.
+    refs: [Shah 2025, El Haj 2022, Tokushige 2023]
+
+  - name: pupil_fixation_minus_saccade_mm
+    family: pupil
+    scope: task
+    formula: >-
+      Per event, timed from the retained samples: at each timestamp (start sample, then end sample)
+      average the valid eye values (pupil > 0 and validity <= 1); average the non-NaN timestamp
+      values within the event. Value = mean of the Fixation-event values - mean of the Saccade-event
+      values. Timestamp-first weighting, not per-eye-across-endpoints.
+    unit: mm
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right,
+                      start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: 10 fixation events and 10 saccade events with a non-NaN timestamp-first value
+    missing_value_handling: NaN if either event type has fewer than 10 non-NaN event values
+    rationale: >-
+      Pupil difference between fixation and saccade periods (saccadic suppression/light reflex versus
+      fixation-related processing load); a within-task contrast that cancels absolute pupil level.
+      The timestamp-first order reproduces the legacy 1,230 stored values exactly (e.g. BEGCO-032
+      fixation with start (3.62, missing) and end (3.64, 2.73) gives 3.4025 mm, not 3.1800 mm).
+    refs: [Shah 2025, El Haj 2022]
+
+  - name: fixation_duration_min
+    family: fixation_duration
+    scope: task
+    formula: min(non-NaN duration_ms) over fixation rows
+    unit: ms
+    required_inputs: [event_type, duration_ms]
+    min_events: 1 fixation with non-NaN duration
+    missing_value_handling: NaN if there is no fixation with non-NaN duration_ms
+    rationale: >-
+      Shortest fixation: a lower-tail descriptor sensitive to very brief glances and to tracking
+      quality; complements the mean, CV and long/short proportions.
+    refs: [Fernandez 2013, Tsitsi 2023]
+
+  - name: fixation_y_span
+    family: fixation_spatial
+    scope: task
+    formula: max(fix_y_mcs) - min(fix_y_mcs) over valid-coordinate fixations
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN fix_x_mcs and fix_y_mcs
+    rationale: >-
+      Vertical extent of the scanpath (how many rows/lines were covered); a coarse scanpath-coverage
+      descriptor independent of duration.
+    refs: [Wang 2022, Rizzo 2016]
+
+  - name: fixation_count_top_half
+    family: fixation_spatial
+    scope: task
+    formula: number of valid-coordinate fixations with fix_y_mcs < media_h / 2
+    unit: count
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 1 valid-coordinate fixation (0 allowed)
+    missing_value_handling: NaN only if there is no valid-coordinate fixation
+    rationale: >-
+      Number of fixations in the top half of the stimulus; together with the left/right counts it
+      describes the spatial bias of attention (e.g. upper-field preference in KD).
+    refs: [Wang 2022, Silberg 2019]
+
+  - name: fixation_count_left_half
+    family: fixation_spatial
+    scope: task
+    formula: number of valid-coordinate fixations with fix_x_mcs < media_w / 2
+    unit: count
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 1 valid-coordinate fixation (0 allowed)
+    missing_value_handling: NaN only if there is no valid-coordinate fixation
+    rationale: >-
+      Number of fixations in the left half; reading starts at the left and return sweeps land there,
+      so this reflects left-field anchoring and re-reading.
+    refs: [Wang 2022, Christofalos 2024]
+
+  - name: fixation_count_right_half
+    family: fixation_spatial
+    scope: task
+    formula: number of valid-coordinate fixations with fix_x_mcs >= media_w / 2
+    unit: count
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 1 valid-coordinate fixation (0 allowed)
+    missing_value_handling: NaN only if there is no valid-coordinate fixation
+    rationale: >-
+      Number of fixations in the right half; balances the left-half count so their sum is the number
+      of valid fixations (no separate total is stored).
+    refs: [Wang 2022, Christofalos 2024]
+
+  - name: std_fixation_gap
+    family: fixation_timing
+    scope: task
+    formula: >-
+      sample SD (ddof=1) of start_ms(F_{i+1}) - start_ms(F_i) over consecutive fixations by start time,
+      using all fixations with non-NaN start_ms (valid coordinates are not required)
+    unit: ms
+    required_inputs: [event_type, start_ms]
+    min_events: 10 fixations with non-NaN start_ms (9 gaps)
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN start_ms
+    rationale: >-
+      Variability of fixation-to-fixation onset intervals, which includes intervening saccades and
+      gaps; irregular pacing is a scanning/attention descriptor independent of mean fixation duration.
+    refs: [Rizzo 2016]
+
+  - name: fixation_nn_mean_distance
+    family: fixation_spatial
+    scope: task
+    formula: >-
+      for each valid-coordinate fixation point, the Euclidean distance to the nearest OTHER fixation
+      point; value = mean over points
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN fix_x_mcs and fix_y_mcs
+    rationale: >-
+      How tightly fixations cluster in space (nearest-neighbour spacing); distinguishes dense local
+      scanning from widely spread sampling independently of path order.
+    refs: [Wang 2022, Lagun 2011]
+
+  - name: saccade_amplitude_median
+    family: saccade
+    scope: task
+    formula: >-
+      median(saccadic_amplitude) over Fixation rows with non-NaN value (the fixation-attached
+      incoming saccade)
+    unit: deg
+    required_inputs: [event_type, saccadic_amplitude]
+    min_events: 10 fixation rows with non-NaN saccadic_amplitude
+    missing_value_handling: >-
+      NaN if fewer than 10; requires saccadic_amplitude on Fixation rows
+    rationale: >-
+      Legacy BEGAD_Working median saccade amplitude, which uses the incoming saccadic_amplitude on
+      Fixation rows (not amplitude_deg on Saccade rows). The median is robust to the return-sweep
+      tail. The old catalogue excluded a mean-based sacc_amp_median as a duplicate of the mean; this
+      legacy feature is added at the user's request, not as an exact transform of sacc_amp_mean.
+    refs: [Hannonen 2022, Fernandez 2013, Silberg 2019]
+
+  - name: large_saccade_proportion
+    family: saccade
+    scope: task
+    formula: >-
+      count(Fixation rows with saccadic_amplitude > 10) / count(Fixation rows with non-NaN
+      saccadic_amplitude)
+    unit: proportion
+    required_inputs: [event_type, saccadic_amplitude]
+    min_events: 10 fixation rows with non-NaN saccadic_amplitude
+    missing_value_handling: >-
+      NaN if fewer than 10; requires saccadic_amplitude on Fixation rows
+    rationale: >-
+      Legacy share of large (> 10 deg) incoming saccades, dominated by return sweeps and line
+      changes; a tail descriptor that the mean amplitude alone does not isolate.
+    refs: [Rizzo 2016, Hainline 2017]
+
+  - name: saccade_amplitude_total_per_min
+    family: saccade
+    scope: task
+    formula: >-
+      sum(saccadic_amplitude over Fixation rows with non-NaN value) / (span_ms / 60000), where
+      span_ms = t1_ms - t0_ms is the retained timestamp span (max event-end sample - min event-start
+      sample), not a stimulus-onset duration
+    unit: deg/min
+    required_inputs: [event_type, start_ms, end_ms, saccadic_amplitude]
+    min_events: 10 fixation rows with non-NaN saccadic_amplitude
+    missing_value_handling: >-
+      NaN if fewer than 10; NaN if span_ms is 0; requires saccadic_amplitude on
+      Fixation rows
+    rationale: >-
+      Legacy total angular distance swept by incoming saccades per minute: combines how many
+      saccades occur with how large they are, i.e. a rate of visual-motor output rather than a
+      per-saccade average. The legacy rate used the retained row timestamp span (29,626 ms on the
+      reviewed task), which is not the legacy task_duration_s (29,630 ms); span_ms is defined above.
+    refs: [Rizzo 2016, Hainline 2017]
+
+  - name: fixation_to_saccade_time_ratio
+    family: saccade_timing
+    scope: task
+    formula: >-
+      sum(duration_ms over Fixation rows with non-NaN duration_ms) /
+      sum(duration_ms over Saccade rows with non-NaN duration_ms)
+    unit: ratio
+    required_inputs: [event_type, duration_ms]
+    min_events: 10 fixations and 10 saccades with non-NaN duration_ms
+    missing_value_handling: NaN if either type has fewer than 10 or the saccade time is 0
+    rationale: >-
+      Balance of fixation versus saccade time in the task (dwell time versus movement time); a
+      scanning-style descriptor that is not the mean-duration ratio.
+    refs: [Rizzo 2016, Hainline 2017]
+
+  - name: gaze_path_length
+    family: gaze_scanpath
+    scope: task
+    formula: >-
+      Rebuild the legacy retained two-row-per-event sequence (start sample then end sample of every
+      event, sorted by timestamp, one row per unique timestamp; see pupil_skewness), using the
+      combined ADCS gaze point at each sample; over consecutive retained rows with non-NaN x and y,
+      sum hypot(dx, dy)
+    unit: ADCS px
+    required_inputs: [start_ms, end_ms, start_gaze_point_x_adcs_px, end_gaze_point_x_adcs_px,
+                      start_gaze_point_y_adcs_px, end_gaze_point_y_adcs_px]
+    min_events: 10 retained sample rows with non-NaN ADCS x and y
+    missing_value_handling: NaN if fewer than 10 rows with both x and y non-NaN
+    rationale: >-
+      Path length of the combined gaze point in ADCS pixels over the retained sample sequence
+      (Fixation and Saccade samples, including event endpoints), matching the legacy row semantics;
+      unlike the fixation-only scanpath_norm it also contains tracking jitter and saccade motion.
+    refs: [Wang 2022, Rizzo 2016]
+
+  - name: gaze_point_std_x
+    family: gaze_scanpath
+    scope: task
+    formula: >-
+      Rebuild the legacy retained two-row-per-event sequence (start and end sample of every event,
+      sorted by timestamp, one row per unique timestamp); value = sample SD (ddof=1) of the combined
+      ADCS x over rows with non-NaN x (y is not required for this statistic)
+    unit: ADCS px
+    required_inputs: [start_ms, end_ms, start_gaze_point_x_adcs_px, end_gaze_point_x_adcs_px]
+    min_events: 10 retained sample rows with non-NaN ADCS x
+    missing_value_handling: NaN if fewer than 10 non-NaN x values
+    rationale: >-
+      Horizontal dispersion of the combined gaze point over the retained sample sequence; a coarse
+      spatial variability measure on the raw ADCS scale, complementary to the fixation-only features.
+    refs: [Wang 2022]
+
+  - name: gaze_cog_shift_x
+    family: gaze_scanpath
+    scope: task
+    formula: >-
+      Rebuild the legacy retained two-row-per-event sequence (start and end sample of every event,
+      sorted by timestamp, one row per unique timestamp); keep rows with non-NaN ADCS x, let n be
+      their count and h = floor(n/2); value = mean(x[h:]) - mean(x[:h]), i.e. the second half starts
+      at index h and INCLUDES the middle row when n is odd
+    unit: ADCS px
+    required_inputs: [start_ms, end_ms, start_gaze_point_x_adcs_px, end_gaze_point_x_adcs_px]
+    min_events: 10 retained sample rows with non-NaN ADCS x
+    missing_value_handling: NaN if fewer than 10 non-NaN x values
+    rationale: >-
+      Signed horizontal centre-of-gravity shift from the first to the second half of the retained
+      sample sequence: a drift/adaptation descriptor (e.g. progressive rightward scanning during
+      reading). The middle-row inclusion reproduces the legacy value (-9.620527 px on the reviewed
+      task; dropping the middle gives -8.224670 px).
+    refs: [Wang 2022, Silberg 2019]
+
+  - name: gaze_centroid_y
+    family: gaze_scanpath
+    scope: task
+    formula: >-
+      Rebuild the legacy retained two-row-per-event sequence (start and end sample of every event,
+      sorted by timestamp, one row per unique timestamp); value = mean of the combined ADCS y over
+      rows with non-NaN y (x is not required for this statistic)
+    unit: ADCS px
+    required_inputs: [start_ms, end_ms, start_gaze_point_y_adcs_px, end_gaze_point_y_adcs_px]
+    min_events: 10 retained sample rows with non-NaN ADCS y
+    missing_value_handling: NaN if fewer than 10 non-NaN y values
+    rationale: >-
+      Vertical centre of gaze on the ADCS scale over the retained sample sequence; a coarse indicator
+      of the screen region mostly looked at (upper/lower field).
+    refs: [Wang 2022]
+
+  - name: gaze_quadrant_prop_bottom_left
+    family: gaze_scanpath
+    scope: task
+    formula: >-
+      Per-event media box: left = start_media_pos_x_adcs_px, top = start_media_pos_y_adcs_px,
+      right = left + start_media_width, bottom = top + start_media_height, midX = left +
+      start_media_width/2, midY = top + start_media_height/2. Eligible rows are the event-start
+      samples with non-NaN x, y and media box, strictly positive media width and height, and x, y
+      inside [left, right] x [top, bottom]. Value = fraction of eligible rows with x < midX and
+      y >= midY
+    unit: proportion
+    required_inputs: [start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, start_media_pos_x_adcs_px,
+                      start_media_pos_y_adcs_px, start_media_width, start_media_height]
+    min_events: 10 eligible event-start rows inside the media box
+    missing_value_handling: >-
+      NaN if fewer than 10 eligible rows; rows with non-positive media dimensions or outside their
+      media box are excluded from numerator and denominator
+    rationale: >-
+      Share of gaze in the bottom-left quadrant of the media. The old definition pooled one global ADCS
+      box over all recordings (leakage between sessions) and BEGAD_Working itself dropped that feature
+      for leakage; this leakage-safe version uses the per-event media box and restricts eligibility to
+      gaze inside that box, so off-media rows cannot count as bottom-left.
+    refs: [Wang 2022, Tokushige 2023]
+
+  - name: fixation_point_mean_y
+    family: fixation_spatial
+    scope: task
+    formula: mean(fix_y_mcs) over valid-coordinate fixations
+    unit: media px
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN fix_x_mcs and fix_y_mcs
+    rationale: >-
+      Mean vertical fixation position (where on the rows/lines the person looks on average); a
+      first-order spatial descriptor complementary to the span and half counts.
+    refs: [Wang 2022]
+
+  - name: fixation_aspect_ratio
+    family: fixation_spatial
+    scope: task
+    formula: >-
+      (max(fix_x_mcs) - min(fix_x_mcs)) / (max(fix_y_mcs) - min(fix_y_mcs)) over valid-coordinate fixations
+    unit: ratio
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations or the y span is 0
+    rationale: >-
+      Aspect ratio of the fixation bounding box: whether scanning spreads horizontally (reading) or
+      vertically (column/card scanning); scale-free within a task.
+    refs: [Wang 2022, Rizzo 2016]
+
+  - name: saccade_time_proportion
+    family: saccade_timing
+    scope: task
+    formula: >-
+      sum(duration_ms over Saccade rows with non-NaN duration_ms) / span_ms, where
+      span_ms = t1_ms - t0_ms is the retained timestamp span (max event-end sample - min event-start
+      sample)
+    unit: proportion
+    required_inputs: [event_type, start_ms, end_ms, duration_ms]
+    min_events: 10 saccades with non-NaN duration_ms
+    missing_value_handling: NaN if fewer than 10 or span_ms is 0
+    rationale: >-
+      Fraction of retained task time spent in saccades; the complement of fixation/gap time and a
+      direct movement-time descriptor (longer in PD/slowed saccade generators). span_ms is the
+      retained timestamp span; in the reviewed legacy task it is 29,626 ms while the legacy
+      task_duration_s is 29,630 ms, so the two denominators are not interchangeable across datasets.
+    refs: [Rizzo 2016, Hainline 2017]
+
+  # ---- reading tasks only (old applicability: tasks 7 and 9) ----
+  - name: reading_return_sweep_amplitude_mean
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      band_i = floor(fix_y_mcs_i / 40). A fixation i >= 2 is a line return when band_i < band_{i-1};
+      value = mean of saccadic_amplitude at those fixations, dropping NaN amplitudes
+    unit: deg
+    required_inputs: [event_type, fix_y_mcs, saccadic_amplitude]
+    min_events: 2 return sweeps with non-NaN saccadic_amplitude
+    missing_value_handling: NaN if fewer than 2 such returns
+    rationale: >-
+      Mean incoming saccade amplitude on 40-px line-band returns. The 40-px band and the strict
+      band-decrease rule were reverse-engineered and match BEGAD_Working features.csv exactly on
+      tasks 7/9 for all 205 old sessions.
+    refs: [Rayner 1998, Fernandez 2013, Christofalos 2024]
+
+  - name: fixation_x_progression_slope
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: OLS slope (numpy.polyfit) of fix_x_mcs on fixation order 0..n-1 over valid-coordinate fixations
+    unit: media px per fixation
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN fix_x_mcs and fix_y_mcs
+    rationale: >-
+      Average left-to-right progression per fixation during reading; reduced in readers who re-read
+      or skip more. Uses the task-wide order, not line segmentation.
+    refs: [Rayner 1998, Fernandez 2013, Shah 2026]
+
+  - name: fixation_prop_top_third
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      fraction of valid-coordinate fixations with fix_y_mcs < media_h / 3;
+      media_h from globals.stimulus_geometry
+    unit: proportion
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN fix_x_mcs and fix_y_mcs
+    rationale: >-
+      Share of fixations in the top third of the text page (e.g. title/headline/early lines);
+      a spatial distribution descriptor for reading tasks.
+    refs: [Rayner 1998, Shah 2026]
+
+  - name: fixation_prop_bottom_third
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      fraction of valid-coordinate fixations with fix_y_mcs >= 2 * media_h / 3;
+      media_h from globals.stimulus_geometry
+    unit: proportion
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 10 valid-coordinate fixations
+    missing_value_handling: NaN if fewer than 10 fixations with non-NaN fix_x_mcs and fix_y_mcs
+    rationale: >-
+      Share of fixations in the bottom third of the text page (last lines/paragraphs); together with
+      the top-third proportion it describes vertical reading coverage.
+    refs: [Rayner 1998, Shah 2026]
+
+  # ---- King-Devick tasks only (old applicability: tasks 1, 3, 4, 5) ----
+  - name: kd_downward_line_vertical_displacement_mean_norm
+    family: king_devick
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      mean(dy_k) / media_h over transitions between consecutive valid-coordinate fixations with
+      dy_k > 0.10 * media_h
+    unit: fraction of media height
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 1 qualifying transition (legacy parity)
+    missing_value_handling: NaN if no transition satisfies dy_k > 0.10 * media_h
+    note: >-
+      Sensitivity analysis (not a separate column): requiring >= 3 qualifying jumps was considered
+      for stability; it reduces the 203-session usable values for KD_3 downward from 112 to 44. The
+      primary definition uses >= 1 for legacy parity (BEG-102 KD_3 downward is a one-jump value,
+      0.16929133858267717).
+    rationale: >-
+      Size of large downward jumps (next-row proxy) as a fraction of card height; KD cards are read
+      row by row, so this quantifies row progression.
+    refs: [Hannonen 2022, Galetta 2017, Hainline 2017]
+
+  - name: kd_upward_line_vertical_displacement_mean_norm
+    family: king_devick
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      mean(abs(dy_k)) / media_h over transitions between consecutive valid-coordinate fixations with
+      dy_k < -0.10 * media_h
+    unit: fraction of media height
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 1 qualifying transition (legacy parity)
+    missing_value_handling: NaN if no transition satisfies dy_k < -0.10 * media_h
+    note: >-
+      Sensitivity analysis (not a separate column): requiring >= 3 qualifying jumps was considered
+      for stability; it reduces the 203-session usable values for KD_3 upward from 185 to 54. The
+      primary definition uses >= 1 for legacy parity.
+    rationale: >-
+      Size of large upward jumps (backtracking to an earlier row) as a fraction of card height;
+      distinguishes efficient forward scanning from row re-reading.
+    refs: [Hannonen 2022, Galetta 2017, Hainline 2017]
+
+  - name: kd_quadrant_transition_count
+    family: king_devick
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      number of consecutive valid-coordinate fixation pairs whose 2x2 quadrant index
+      (x < media_w/2, y < media_h/2) changes
+    unit: count
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: 9 transitions (10 valid-coordinate fixations)
+    missing_value_handling: NaN if fewer than 9 transitions
+    rationale: >-
+      How often the scan crosses card quadrants: a coarse measure of large spatial reorientations
+      during the KD card, complementary to line-jump sizes.
+    refs: [Hannonen 2022, Galetta 2017]
+
+  - name: kd_quadrant_duration_std
+    family: king_devick
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      Keep valid-coordinate fixations, drop rows with NaN duration_ms first; for each 2x2 quadrant
+      with at least one remaining fixation, mean(duration_ms of its fixations); value = sample SD
+      (ddof=1) of those quadrant means
+    unit: ms
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, duration_ms]
+    min_events: >-
+      10 duration-valid, valid-coordinate fixations counted AFTER dropping missing durations, and
+      at least 2 quadrants with fixations
+    missing_value_handling: >-
+      NaN if fewer than 10 duration-valid fixations, fewer than 2 occupied quadrants, or fewer than
+      2 quadrants with a non-NaN mean duration
+    rationale: >-
+      Heterogeneity of dwell time across card regions: uneven quadrant durations indicate some areas
+      of the card are processed much longer (search/confusion), which a global fixation duration mean
+      cannot show.
+    refs: [Hannonen 2022, Rizzo 2016]
+
+# ---------------------------------------------------------------------------
+# New catalogue families (99-family round, 2026-12-03)
+# Source: .agent-army/notes/new_feature_families_100.md (Revision 5.1, 99 families).
+# Every entry uses the same schema as the families above; `tasks:` restricts applicability and its
+# absence means all six tasks. Formulas/min-events are copied from the catalogue; units are stated.
+# ---------------------------------------------------------------------------
+
+  - name: fix_dur_kurtosis
+    family: fixation_timing
+    scope: task
+    formula: >-
+      `scipy.stats.kurtosis(duration_ms, fisher=True, bias=False)` over all Fixation rows of the task with non-NaN `duration_ms`. No truncation, no event removal. If the sample variance is 0, scipy returns NaN; keep NaN.
+    unit: "dimensionless (excess kurtosis)"
+    required_inputs: [event_type, duration_ms]
+    min_events: >-
+      at least 20 fixations with non-NaN duration
+    missing_value_handling: >-
+      at least 20 fixations with non-NaN duration (matches `fix_dur_skew`); NaN if fewer than 20 or zero variance
+    rationale: >-
+      Tail weight of the fixation-duration distribution beyond what mean, spread and skewness capture. Fixation-duration distributions are shifted in AD sentence reading (longer) and MCI oral reading (shorter); kurtosis is a shape descriptor orthogonal to location and scale. Fernández 2013 (doi:10.1167/iovs.13-12877; PMID 24282223); Shah 2026 (doi:10.1186/s12877-026-08171-6; PMID 43086679); Tsitsi 2023 (doi:10.1002/mdc3.13663; PMID 37070064). No AD/MCI study reports kurtosis directly; this is an exploratory shape companion.
+    refs: ["Fernández 2013", "Shah 2026", "Tsitsi 2023"]
+
+  - name: fix_dur_entropy
+    family: fixation_timing
+    scope: task
+    formula: >-
+      Bin `duration_ms` into 50 ms bins starting at 0: `b = floor(duration_ms / 50)`, `B = max(b) + 1`. `p_b = n_b/n`; `H = -sum_b p_b log2(p_b) / log2(B)`. If `B < 2` (all durations in one bin), return NaN, not 0.
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, duration_ms]
+    min_events: >-
+      at least 10 fixations with non-NaN duration and at least 2 non-empty 50 ms bins
+    missing_value_handling: >-
+      at least 10 fixations with non-NaN duration; NaN if fewer than 10 or `B < 2`
+    rationale: >-
+      Dispersion of fixation durations across the duration range, independent of their SD. Duration-distribution dispersion is a distributional descriptor; gaze entropy is established as a scanning-efficiency measure (Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861; Melnyk 2024, doi:10.1371/journal.pone.0291823, PMID 38166054). No direct AD/MCI duration-entropy report was located; exploratory.
+    refs: ["Shiferaw 2019", "Melnyk 2024"]
+
+  - name: fix_dur_trend_rho
+    family: fixation_timing
+    scope: task
+    formula: >-
+      `rho = spearmanr(duration_ms, 1..n)` over the task's Fixation rows ordered by `start_ms` (ties by `end_ms`), using rows with non-NaN duration; `n` is the number of such rows. If all durations are equal, return NaN.
+    unit: "rho"
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: >-
+      at least 10 fixations with non-NaN duration and non-constant duration
+    missing_value_handling: >-
+      at least 10 fixations with non-NaN duration and non-constant duration; NaN otherwise
+    rationale: >-
+      Whether fixations lengthen or shorten over the course of a task (time-on-task / fatigue / strategy drift). Time-on-task effects on fixation duration are reported in schizophrenia free viewing (Sprenger 2013, doi:10.3389/fpsyg.2013.00737, PMID 24130547), and fixation timing was the strongest age-robust evidence in the MCI reading study (Shah 2026, doi:10.1186/s12877-026-08171-6, PMID 43086679). No AD/MCI trend value located; direction is hypothesis-free.
+    refs: ["Sprenger 2013", "Shah 2026"]
+
+  - name: fix_dur_first_last_ratio
+    family: fixation_timing
+    scope: task
+    formula: >-
+      `n1 = max(1, floor(0.25*n))`, `nL = max(1, floor(0.25*n))`; `value = mean(duration of first n1 fixations) / mean(duration of last nL fixations)`, both in task order. NaN if `n < 10` or the last-window mean is 0.
+    unit: "ratio"
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: >-
+      at least 10 fixations with non-NaN duration
+    missing_value_handling: >-
+      at least 10 fixations with non-NaN duration; NaN if fewer or denominator 0
+    rationale: >-
+      Fatigue/adaptation contrast between the start and the end of a task. A time-on-task contrast related to the trend in A3; the closest reported construct is the increase of fixation duration over time in schizophrenia (Sprenger 2013, doi:10.3389/fpsyg.2013.00737, PMID 24130547). No direct AD/MCI report; exploratory.
+    refs: ["Sprenger 2013"]
+
+  - name: fix_dur_lag2_rho
+    family: fixation_timing
+    scope: task
+    formula: >-
+      `rho = spearmanr(duration_k, duration_{k+2})` over the task's fixation sequence (task order); `n` fixations, `n-2` pairs. NaN if fewer than 20 fixations, fewer than 18 pairs, or either series is constant.
+    unit: "rho"
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: >-
+      at least 20 fixations with non-NaN duration (18 lag-2 pairs)
+    missing_value_handling: >-
+      at least 20 fixations (18 lag-2 pairs); NaN otherwise or if constant
+    rationale: >-
+      Serial dependence of fixation duration at lag 2, beyond the existing lag-1 feature. Serial dependence of fixation durations is a known reading phenomenon (Rayner 1998, doi:10.1037/0033-2909.124.3.372); no AD/MCI lag-2 report located. The existing common `fix_dur_lag1` is lag 1 pooled over tasks; lag 2 is a different dependence.
+    refs: ["Rayner 1998"]
+
+  - name: fix_dur_sample_entropy
+    family: fixation_timing
+    scope: task
+    formula: >-
+      Sample entropy with `m=2`, `r=0.2*SD(duration_ms, ddof=1)`, Chebyshev distance. Use the same extendable template starts `i=1..N-2` for both lengths (the final extendable start is `N-2`) so the length-3 match set is a subset of the length-2 set. `B` = number of pairs `i<j` in `1..N-2` with `max(|x_i-x_j|,|x_{i+1}-x_{j+1}|) <= r`; `A` = number of pairs `i<j` in `1..N-2` with `max(|x_i-x_j|,|x_{i+1}-x_{j+1}|,|x_{i+2}-x_{j+2}|) <= r`. Overlapping templates are counted; self-matches are excluded. `SampEn = -ln(A/B)`. If `B=0`, `A=0` or `SD=0`, return NaN.
+    unit: "nats (SampEn)"
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: >-
+      at least 20 fixations with non-NaN duration
+    missing_value_handling: >-
+      at least 20 fixations with non-NaN duration; NaN if fewer or the conditions above
+    rationale: >-
+      Regularity/complexity of the fixation-duration sequence. Sample entropy is the standard regularity measure for physiological series (Richman & Moorman 2000, doi:10.1152/ajpheart.2000.278.6.H2039). No AD/MCI fixation-duration SampEn report located; exploratory.
+    refs: ["Richman & Moorman 2000"]
+
+  - name: fix_dur_dfa_alpha
+    family: fixation_timing
+    scope: task
+    formula: >-
+      Mean-centre the duration series, integrate it (`Y_k = sum_{i<=k}(x_i-mean)`); for each box size `s`, split `Y` into `floor(N/s)` non-overlapping boxes, fit a linear trend in each box by OLS, and compute `F(s) = sqrt(mean over boxes of residual MSE)`. Box sizes: 8 integers log-spaced from 4 to `floor(N/4)`, deduplicated; require at least 4 sizes with at least one box and `F(s)>0`. OLS slope of `log F(s)` on `log s` is alpha. Min `N=50`; NaN if fewer than 50 fixations or fewer than 4 usable sizes.
+    unit: "scaling exponent"
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: >-
+      at least 50 fixations and at least 4 usable box sizes
+    missing_value_handling: >-
+      50 fixations (exception to the 10-fixation default), 4 usable box sizes
+    rationale: >-
+      Long-range correlation (fractal scaling) of the fixation-duration sequence. DFA is established for physiological and fixational time series (Peng 1995, doi:10.1063/1.166141; Liang 2005, doi:10.1103/PhysRevE.71.031909, PMID 15903461). No AD/MCI DFA of fixation durations located; exploratory.
+    refs: ["Peng 1995", "Liang 2005"]
+
+  - name: fix_dur_permutation_entropy
+    family: fixation_timing
+    scope: task
+    formula: >-
+      Order `m=3`. For each triple `(x_k,x_{k+1},x_{k+2})`, map to one of 6 ordinal patterns using `scipy.stats.rankdata(..., method="ordinal")` so ties are broken by time order. `p_p` = pattern frequency; `PE = -sum_p p_p log2(p_p) / log2(6)`. Min 20 fixations; NaN if fewer. `PE=0` is a valid value (one pattern). Report the tie fraction; durations are quantised, so run a tie-aware sensitivity (e.g. jitter or a tie-aware pattern definition).
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: >-
+      at least 20 fixations with non-NaN duration
+    missing_value_handling: >-
+      20 fixations (exception; 18 triples)
+    rationale: >-
+      Ordinal-pattern complexity of the fixation-duration sequence. Permutation entropy is a standard ordinal complexity measure (Bandt & Pompe 2002, doi:10.1103/PhysRevLett.88.174102). No AD/MCI application to fixation durations located; exploratory.
+    refs: ["Bandt & Pompe 2002"]
+
+  - name: fix_dur_alternation_rate
+    family: fixation_timing
+    scope: task
+    formula: >-
+      Let `m` be the median `duration_ms` over the task's Fixation rows with non-NaN duration. For each consecutive fixation pair `(k,k+1)`, define `s_k = sign(duration_k - m)` and `s_{k+1}`; a pair is eligible when both signs are non-zero. `value = count(s_k * s_{k+1} < 0) / count(eligible pairs)`. Min 20 fixations (19 pairs) and at least one eligible pair; NaN otherwise.
+    unit: "proportion"
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: >-
+      at least 20 fixations with non-NaN duration and at least one eligible pair
+    missing_value_handling: >-
+      20 fixations with non-NaN duration and at least one eligible pair
+    rationale: >-
+      How often consecutive fixations alternate between shorter and longer than the task median (temporal regularity). Temporal regularity/serial organisation is a general eye-movement construct; no direct AD/MCI alternation report was located. The nearest evidence is the time-on-task change of fixation duration in schizophrenia (Sprenger 2013, doi:10.3389/fpsyg.2013.00737, PMID 24130547). Exploratory.
+    refs: ["Sprenger 2013"]
+
+  - name: sacc_amp_entropy
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      Fixed support: 1-deg bins `[0,1), [1,2), ..., [19,20)`, plus an overflow bin `[20,inf)`, so `B = 21` for every session. `p_b = n_b/n`; `H = -sum_b p_b log2(p_b) / log2(21)`, with `0 log 0 = 0`. Over Saccade rows with non-NaN `amplitude_deg`. If fewer than 2 bins are non-empty, return NaN (single-bin rule). This fixed support makes the normalisation comparable across sessions; report raw bits and 0.5/2-deg bin sensitivities.
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: >-
+      at least 10 saccades with non-NaN amplitude and at least 2 non-empty bins
+    missing_value_handling: >-
+      at least 10 Saccade rows with non-NaN amplitude; NaN if fewer or fewer than 2 non-empty bins
+    rationale: >-
+      Spread of saccade amplitudes across the amplitude range. Saccade amplitude is lower in AD than CN in the KD task (Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117; Hannonen 2026, doi:10.1177/13872877251406625, PMID 41468036; Lehtola 2022, doi:10.1097/WAD.0000000000000527, PMID 36219131, an iNPH transfer study). No amplitude-entropy report located; the AD/MCI link is KD transfer evidence, not a direct AD/MCI entropy result.
+    refs: ["Hannonen 2022", "Hannonen 2026", "Lehtola 2022"]
+
+  - name: sacc_amp_cv
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      `sd(amplitude_deg, ddof=1) / mean(amplitude_deg)` over Saccade rows with non-NaN amplitude. NaN if fewer than 10 or mean is 0.
+    unit: "ratio"
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: >-
+      at least 10 saccades with non-NaN amplitude
+    missing_value_handling: >-
+      at least 10 saccades with non-NaN amplitude; NaN if mean 0
+    rationale: >-
+      Relative variability of saccade amplitude. AD shows greater variability of saccade accuracy and speed than CN (Yang 2013, doi:10.1007/s11357-012-9420-z, PMID 22576337; Shafiq-Antonacci 2003, doi:10.1001/archneur.60.9.1272, PMID 12975294). Amplitude CV itself is not reported in AD; it is the scale-free spread companion to the replicated mean-amplitude shortening.
+    refs: ["Yang 2013", "Shafiq-Antonacci 2003"]
+
+  - name: sacc_dur_skew
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      `scipy.stats.skew(duration_ms, bias=False)` over Saccade rows with non-NaN duration. Min 20; NaN if fewer than 20 or zero variance.
+    unit: "dimensionless"
+    required_inputs: [event_type, duration_ms]
+    min_events: >-
+      at least 20 saccades with non-NaN duration
+    missing_value_handling: >-
+      20 saccades (exception to the 10-saccade default, matching the fixation-skew minimum)
+    rationale: >-
+      Shape of the saccade-duration distribution. Saccade duration is shorter in AD/MCI in KD (Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117; Hannonen 2026, doi:10.1177/13872877251406625, PMID 41468036); PD shows more variable saccade duration in exploration (Li 2024, doi:10.1016/j.compbiomed.2024.107951, PMID 38219646). Skewness itself is not reported; distribution-shape companion.
+    refs: ["Hannonen 2022", "Hannonen 2026", "Li 2024"]
+
+  - name: sacc_vel_cv
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      For each Saccade row with non-NaN `amplitude_deg`, `amplitude_deg > 0` and `duration_ms >= 5` (one sample at ~300 Hz), `v = amplitude_deg / (duration_ms/1000)`. `value = sd(v, ddof=1)/mean(v)`. NaN if fewer than 10 eligible saccades or mean 0. The `>= 5 ms` rule excludes one-sample saccade artefacts; it is a new-feature eligibility rule, not a change to `sacc_vel_mean`.
+    unit: "ratio"
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: >-
+      at least 10 eligible saccades (amplitude > 0 and duration >= 5 ms)
+    missing_value_handling: >-
+      10 eligible saccades
+    rationale: >-
+      Relative variability of per-saccade mean velocity. AD has higher variability of saccade speed (Yang 2013, doi:10.1007/s11357-012-9420-z, PMID 22576337); PD hypometria affects gain more than mean velocity (Li 2024, doi:10.1016/j.compbiomed.2024.107951, PMID 38219646).
+    refs: ["Yang 2013", "Li 2024"]
+
+  - name: sacc_vel_p90
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      90th percentile (numpy linear) of `v` from B4 over eligible Saccade rows. Min 10 eligible.
+    unit: "deg/s"
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: >-
+      at least 10 eligible saccades (same eligibility as sacc_vel_cv)
+    missing_value_handling: >-
+      10 eligible saccades (same eligibility as B4)
+    rationale: >-
+      Upper tail of per-saccade mean velocity, a proxy for peak velocity. FTD/tauopathies show reduced visually guided saccade velocity (Boxer 2012, doi:10.1001/archneurol.2011.1021, PMID 22491196); AD shows reduced prosaccade accuracy/velocity in some studies (Qi 2024, doi:10.3389/fnagi.2024.1471698, PMID 39640423). B5 is a percentile of event-average saccade velocity, not a peak-velocity measurement; the peak-velocity evidence is indirect because raw samples are unavailable.
+    refs: ["Boxer 2012", "Qi 2024"]
+
+  - name: sacc_main_seq_residual_sd
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      `sd(r, ddof=1)` over the within-task residuals from the B17/B18 per-task fit; min 10 residuals; NaN otherwise. The within-task mean residual is zero by construction, so B7 is the dispersion summary and is not affected by the task-level offset that confounded the pooled version.
+    unit: "ms"
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: >-
+      at least 20 in-range saccades for the per-task fit and at least 10 residuals
+    missing_value_handling: >-
+      10 in-range residuals
+    rationale: >-
+      Variability of the within-task main-sequence residual. Variability of saccade metrics is higher in AD (Yang 2013, doi:10.1007/s11357-012-9420-z, PMID 22576337). The residual SD isolates dispersion around the main sequence rather than around the mean duration.
+    refs: ["Yang 2013"]
+
+  - name: sacc_direction_circular_sd
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      For each Saccade row with non-NaN ADCS endpoints and non-zero displacement, `theta = atan2(end_y-start_y, end_x-start_x)` (screen coordinates, y down). `R = sqrt((mean cos theta)^2 + (mean sin theta)^2)`; `SD = sqrt(-2 ln R)` radians, converted to degrees. Min 10 saccades with non-zero displacement; NaN if `R <= 0`.
+    unit: "deg"
+    required_inputs: [event_type, start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, end_gaze_point_x_adcs_px, end_gaze_point_y_adcs_px, start_ms]
+    min_events: >-
+      at least 10 saccades with non-zero ADCS displacement
+    missing_value_handling: >-
+      10 saccades with non-zero ADCS displacement
+    rationale: >-
+      Directional dispersion of saccades on the screen. Saccade-orientation patterns contributed to an MCI classifier (Lagun 2011, doi:10.1016/j.jneumeth.2011.06.027, PMID 21801750); smaller saccades and altered exploration in schizophrenia (Silberg 2019, doi:10.1007/s00406-017-0863-1, PMID 29305645); eye-tracking distinguishes aMCI from naMCI (Wilcockson 2019, doi:10.18632/aging.102118, PMID 31375642). Directional dispersion itself is not reported in AD.
+    refs: ["Lagun 2011", "Silberg 2019", "Wilcockson 2019"]
+
+  - name: sacc_leftward_prop
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      `count(dx < 0) / count(saccades with non-NaN dx)`, where `dx = end_gaze_point_x_adcs_px - start_gaze_point_x_adcs_px`. `dx = 0` is in the denominator but not the numerator. Min 10 saccades with non-NaN dx; NaN if denominator 0.
+    unit: "proportion"
+    required_inputs: [event_type, start_gaze_point_x_adcs_px, end_gaze_point_x_adcs_px]
+    min_events: >-
+      at least 10 saccades with non-NaN ADCS dx
+    missing_value_handling: >-
+      10 saccades with non-NaN dx
+    rationale: >-
+      Share of Saccade rows directed leftward (a saccade-row version of regressions). More regressions/leftward eye movements in AD reading (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223; Lueck 2000, PMID 10780625) and in schizophrenia reading (Whitford 2023, doi:10.1016/j.scog.2023.100289, PMID 37435364).
+    refs: ["Fernández 2013", "Lueck 2000", "Whitford 2023"]
+
+  - name: sacc_horizontal_amp_mean
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      For each Saccade row with non-NaN `amplitude_deg` and non-zero ADCS displacement, `d = hypot(dx,dy)`; `amp_h = amplitude_deg * |dx| / d`; value = mean(amp_h). Min 10 eligible; NaN otherwise.
+    unit: "deg"
+    required_inputs: [event_type, amplitude_deg, start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, end_gaze_point_x_adcs_px, end_gaze_point_y_adcs_px]
+    min_events: >-
+      at least 10 eligible saccades
+    missing_value_handling: >-
+      10 eligible saccades
+    rationale: >-
+      Mean horizontal component of saccade amplitude. AD reading has shorter outgoing saccades (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223) and KD amplitude is lower in AD (Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117). The horizontal component is the reading-relevant part.
+    refs: ["Fernández 2013", "Hannonen 2022"]
+
+  - name: sacc_vertical_amp_mean
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      `amp_v = amplitude_deg * |dy| / d` over the same eligible rows as B10; mean; min 10.
+    unit: "deg"
+    required_inputs: [event_type, amplitude_deg, start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, end_gaze_point_x_adcs_px, end_gaze_point_y_adcs_px]
+    min_events: >-
+      at least 10 eligible saccades
+    missing_value_handling: >-
+      10 eligible saccades
+    rationale: >-
+      Mean vertical component of saccade amplitude. Vertical saccade abnormalities are a PSP/FTD differential-diagnosis construct (Boxer 2012, doi:10.1001/archneurol.2011.1021, PMID 22491196). AD/MCI evidence is weak; treat as a differential/exploratory feature, not a primary AD marker.
+    refs: ["Boxer 2012"]
+
+  - name: sacc_direction_reversal_rate
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      For consecutive Saccade rows `S_k, S_{k+1}` with non-zero vectors `v_k=(dx_k,dy_k)`, `v_{k+1}`, `angle = acos(clip(dot/(|v_k||v_{k+1}|), -1, 1))` in degrees. Value = `count(angle > 135) / count(valid consecutive pairs)`. Min 9 valid pairs (10 saccades); NaN if no valid pairs.
+    unit: "proportion"
+    required_inputs: [event_type, start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, end_gaze_point_x_adcs_px, end_gaze_point_y_adcs_px, start_ms]
+    min_events: >-
+      at least 9 valid consecutive saccade pairs
+    missing_value_handling: >-
+      9 valid consecutive pairs
+    rationale: >-
+      How often the saccade direction reverses (back-and-forth scanning). More regressions/reversals in AD and schizophrenia reading (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223; Whitford 2023, doi:10.1016/j.scog.2023.100289, PMID 37435364); the exact reversal rate is not reported.
+    refs: ["Fernández 2013", "Whitford 2023"]
+
+  - name: sacc_dur_kurtosis
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      `scipy.stats.kurtosis(duration_ms, fisher=True, bias=False)` over Saccade rows with non-NaN duration. Min 20 saccades; NaN if fewer than 20 or zero variance.
+    unit: "dimensionless"
+    required_inputs: [event_type, duration_ms]
+    min_events: >-
+      at least 20 saccades with non-NaN duration
+    missing_value_handling: >-
+      20 saccades (exception to the 10-saccade default, matching the fixation-skew/kurtosis minimum)
+    rationale: >-
+      Tail weight of the saccade-duration distribution. Saccade duration is shorter in AD/MCI in KD (Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117; Hannonen 2026, doi:10.1177/13872877251406625, PMID 41468036); PD shows more variable saccade duration (Li 2024, doi:10.1016/j.compbiomed.2024.107951, PMID 38219646). Kurtosis itself is not reported; exploratory shape companion to B3.
+    refs: ["Hannonen 2022", "Hannonen 2026", "Li 2024"]
+
+  - name: sacc_dur_p90
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      90th percentile (numpy linear) of `duration_ms` over Saccade rows with non-NaN duration. Min 10 saccades.
+    unit: "ms"
+    required_inputs: [event_type, duration_ms]
+    min_events: >-
+      at least 10 saccades with non-NaN duration
+    missing_value_handling: >-
+      10 saccades with non-NaN duration
+    rationale: >-
+      Long tail of the saccade-duration distribution. Saccade duration is shorter in AD/MCI in KD (Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117; Hannonen 2026, doi:10.1177/13872877251406625, PMID 41468036). The p90 is not reported; exploratory tail companion.
+    refs: ["Hannonen 2022", "Hannonen 2026"]
+
+  - name: sacc_amp_asymmetry_lr
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      For Saccade rows with non-NaN `amplitude_deg` and non-zero ADCS `dx`, let `R` be the mean `amplitude_deg` over `dx>0` and `L` the mean over `dx<0`. `value = (R-L)/(R+L)`. Min 10 saccades with non-zero dx and at least 2 rightward and 2 leftward; NaN if fewer or `R+L=0`.
+    unit: "ratio"
+    required_inputs: [event_type, amplitude_deg, start_gaze_point_x_adcs_px, end_gaze_point_x_adcs_px]
+    min_events: >-
+      at least 10 eligible saccades with non-zero dx and at least 2 per direction
+    missing_value_handling: >-
+      10 eligible saccades, at least 2 per direction
+    rationale: >-
+      Left-right asymmetry of saccade amplitude. Hemispatial/attentional asymmetry is a plausible exploratory construct; no direct AD/MCI left-right amplitude asymmetry was located. The nearest evidence is the general AD/MCI saccade deficit (Yang 2013, doi:10.1007/s11357-012-9420-z, PMID 22576337). Exploratory.
+    refs: ["Yang 2013"]
+
+  - name: sacc_main_seq_slope_task
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      For one task, let `a0` be the median `amplitude_deg` over Saccade rows with non-NaN `amplitude_deg`, `duration_ms` and `1 <= amplitude_deg <= 20`; fit OLS `duration_ms ~ (amplitude_deg - a0)`; `value = slope` in ms/deg. Min 20 in-range saccades and non-zero centred-amplitude variance; NaN otherwise (e.g. 2-row-export sessions without amplitude_deg). This is a within-task fit, not the pooled common `main_seq_slope`; centring makes the intercept (B18) a duration at the task-median amplitude, not an extrapolation to zero. At least 20 in-range rows exist in 200-202/203 sessions per task before the variance check; measure KD_2/KD_3 sparsity against the actual fit mask.
+    unit: "ms/deg"
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: >-
+      at least 20 in-range saccades and non-zero centred-amplitude variance
+    missing_value_handling: >-
+      20 in-range saccades per task
+    rationale: >-
+      Task-specific duration-amplitude main-sequence slope. The common `main_seq_slope` is pooled across tasks; a task-specific fit is needed to make B7 residuals interpretable and to capture task-specific saccade dynamics. The duration-amplitude main sequence is the brainstem saccade generator; AD/MCI saccade duration and amplitude are altered in KD (Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117; Hannonen 2026, doi:10.1177/13872877251406625, PMID 41468036). No direct AD/MCI per-task slope report; mechanistic.
+    refs: ["Hannonen 2022", "Hannonen 2026"]
+
+  - name: sacc_main_seq_intercept_task
+    family: saccade_kinematics
+    scope: task
+    formula: >-
+      The intercept of the same per-task OLS fit as B17, in ms, evaluated at `amplitude = a0` (the task-median in-range amplitude), not at zero amplitude. Min 20 in-range saccades and non-zero centred-amplitude variance; NaN otherwise. This is a within-task fit, not the pooled common `main_seq_intercept`.
+    unit: "ms"
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: >-
+      at least 20 in-range saccades and non-zero centred-amplitude variance
+    missing_value_handling: >-
+      20 in-range saccades per task; at least 20 in-range rows exist in 200-202/203 sessions per task before the nonzero-variance check, and KD_2/KD_3 sparsity is measured against the actual fit mask
+    rationale: >-
+      Task-specific duration at the task-median amplitude (main-sequence intercept at the centred amplitude). The common `main_seq_intercept` is pooled across tasks; a task-specific intercept at the median amplitude is needed for the per-task residual model. It is not an extrapolation to zero amplitude. B17 and B18 are two parameters of the same fit and are collinear; only B17 is counted in the first batch, and B18 is conditional. AD/MCI saccade duration/amplitude are altered in KD (Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117; Hannonen 2026, doi:10.1177/13872877251406625, PMID 41468036); no direct per-task intercept report. Mechanistic.
+    refs: ["Hannonen 2022", "Hannonen 2026"]
+
+  - name: sacc_dur_trend_rho
+    family: saccade_dynamics
+    scope: task
+    formula: >-
+      `spearmanr(duration_ms, 1..m)` over Saccade rows in task order with non-NaN duration; min 10; NaN if constant.
+    unit: "rho"
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: >-
+      at least 10 saccades with non-NaN duration and non-constant duration
+    missing_value_handling: >-
+      10 saccades
+    rationale: >-
+      Whether saccade durations drift over a task. Time-on-task/fatigue analogue of A3 (Sprenger 2013, doi:10.3389/fpsyg.2013.00737, PMID 24130547). No direct AD/MCI saccade-duration trend located.
+    refs: ["Sprenger 2013"]
+
+  - name: sacc_amp_autocorr_lag1
+    family: saccade_dynamics
+    scope: task
+    formula: >-
+      `spearmanr(amplitude_k, amplitude_{k+1})` over Saccade rows in task order with non-NaN amplitude; min 20 saccades (19 pairs); NaN if constant.
+    unit: "rho"
+    required_inputs: [event_type, amplitude_deg, start_ms]
+    min_events: >-
+      at least 20 saccades with non-NaN amplitude (19 pairs) and non-constant amplitude
+    missing_value_handling: >-
+      20 saccades
+    rationale: >-
+      Persistence of saccade size from one saccade to the next. Serial-dependence construct from reading (Rayner 1998, doi:10.1037/0033-2909.124.3.372); no AD/MCI report. The existing common `fix_dur_lag1` is fixation duration, not saccade amplitude.
+    refs: ["Rayner 1998"]
+
+  - name: sacc_amp_sample_entropy
+    family: saccade_dynamics
+    scope: task
+    formula: >-
+      SampEn(m=2, r=0.2*SD, Chebyshev) of the amplitude series, using the same extendable-template-start definition as A6 (A is a subset of B; overlapping templates count); min 20 saccades; NaN if `B=0`, `A=0` or SD=0.
+    unit: "nats (SampEn)"
+    required_inputs: [event_type, amplitude_deg, start_ms]
+    min_events: >-
+      at least 20 saccades with non-NaN amplitude
+    missing_value_handling: >-
+      20 saccades
+    rationale: >-
+      Regularity/complexity of the saccade-amplitude sequence. Richman & Moorman 2000 (doi:10.1152/ajpheart.2000.278.6.H2039); no AD/MCI saccade-amplitude SampEn report.
+    refs: ["Richman & Moorman 2000"]
+
+  - name: sacc_turning_entropy
+    family: saccade_dynamics
+    scope: task
+    formula: >-
+      Turning angles as in B12. Bin into 30-deg bins over `[0,180]` (6 bins); `p_b`; `H = -sum p_b log2(p_b)/log2(6)`. Min 9 valid angles (10 saccades); NaN if no valid angles.
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, end_gaze_point_x_adcs_px, end_gaze_point_y_adcs_px, start_ms]
+    min_events: >-
+      at least 9 valid turning angles
+    missing_value_handling: >-
+      9 valid turning angles
+    rationale: >-
+      Disorder of the turning-angle sequence between consecutive saccades. Gaze entropy as a scanning-efficiency measure (Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861); no AD/MCI turning-entropy report.
+    refs: ["Shiferaw 2019"]
+
+  - name: sacc_dur_entropy
+    family: saccade_dynamics
+    scope: task
+    formula: >-
+      Bins of 10 ms starting at 0 (`b=floor(duration/10)`, `B=max(b)+1`); `H=-sum p_b log2(p_b)/log2(B)`. Min 10 saccades; NaN if `B<2`.
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: >-
+      at least 10 saccades with non-NaN duration and at least 2 non-empty 10 ms bins
+    missing_value_handling: >-
+      10 saccades
+    rationale: >-
+      Disorder of saccade durations. Shiferaw 2019 (doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861); no AD/MCI duration-entropy report.
+    refs: ["Shiferaw 2019"]
+
+  - name: sacc_vel_entropy
+    family: saccade_dynamics
+    scope: task
+    formula: >-
+      `v` as in B4 (duration >=5 ms); 50 deg/s bins starting at 0; `H=-sum p_b log2(p_b)/log2(B)`. Min 10 eligible; NaN if `B<2`.
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, duration_ms, duration_ms, start_ms]
+    min_events: >-
+      at least 10 eligible saccades and at least 2 non-empty 50 deg/s bins
+    missing_value_handling: >-
+      10 eligible saccades
+    rationale: >-
+      Disorder of per-saccade mean velocities. Shiferaw 2019 (doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861); no AD/MCI velocity-entropy report.
+    refs: ["Shiferaw 2019"]
+
+  - name: sacc_amp_trend_rho
+    family: saccade_dynamics
+    scope: task
+    formula: >-
+      `spearmanr(amplitude_deg, 1..m)` over Saccade rows in task order with non-NaN amplitude; min 10 saccades; NaN if constant.
+    unit: "rho"
+    required_inputs: [event_type, amplitude_deg, start_ms]
+    min_events: >-
+      at least 10 saccades with non-NaN amplitude and non-constant amplitude
+    missing_value_handling: >-
+      10 saccades with non-NaN amplitude and non-constant amplitude
+    rationale: >-
+      Whether saccades shrink or grow over a task. Time-on-task/fatigue analogue; saccade amplitude is lower in AD in KD (Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117). No direct AD/MCI saccade-amplitude trend was located; the closest time-on-task evidence is Sprenger 2013 (doi:10.3389/fpsyg.2013.00737, PMID 24130547). Exploratory.
+    refs: ["Hannonen 2022", "Sprenger 2013"]
+
+  - name: scanpath_directness
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      Over the task's valid-coordinate fixations `F_1..F_n` in task order, `net = dist(F_1,F_n)`, `path = sum_{k=1}^{n-1} dist(F_k,F_{k+1})`; `value = net/path`. Min 9 transitions (10 fixations); NaN if `path = 0`.
+    unit: "ratio"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms]
+    min_events: >-
+      at least 9 transitions (10 valid-coordinate fixations)
+    missing_value_handling: >-
+      9 transitions; NaN if path length 0
+    rationale: >-
+      Scan directness/progress: net displacement from the first to the last fixation relative to the path travelled. Visual-search efficiency is impaired in AD/MCI and fixation counts are altered (Pereira 2020, doi:10.3233/JAD-190690, PMID 32250291; Eraslan Boz 2024, doi:10.1002/alz.13478, PMID 37774122; Ramzaoui 2018, doi:10.3233/JAD-180043, PMID 30400086); scanpath comparison methods are validated (Le Meur 2013, doi:10.3758/s13428-012-0226-9, PMID 22773434). In KD/reading this is not visual-search efficiency: it is scan directness, and it depends on task completion/progress. Report the last line/row reached as a covariate.
+    refs: ["Pereira 2020", "Eraslan Boz 2024", "Ramzaoui 2018", "Le Meur 2013"]
+
+  - name: gaze_dispersion_rms
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      Over valid-coordinate fixations, `mx=mean(x)`, `my=mean(y)`; `RMS = sqrt(mean((x-mx)^2 + (y-my)^2))` (population mean, ddof=0), divided by `sqrt(media_w^2 + media_h^2)`. Min 10 valid fixations.
+    unit: "fraction of media diagonal"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 10 valid-coordinate fixations
+    missing_value_handling: >-
+      10 valid-coordinate fixations
+    rationale: >-
+      Two-dimensional spread of fixations around their centroid. AD shows reduced exploratory scanning and fewer scanned areas (Eraslan Boz 2023, doi:10.1016/j.ijpsycho.2023.06.009, PMID 37355041; Ramzaoui 2018, doi:10.3233/JAD-180043, PMID 30400086). No direct AD/MCI RMS-dispersion value located.
+    refs: ["Eraslan Boz 2023", "Ramzaoui 2018"]
+
+  - name: gaze_dispersion_cv
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      Split the valid-coordinate fixation sequence into non-overlapping windows of 10 fixations (drop the final incomplete window). For each window, compute RMS dispersion around the window centroid, normalised by the media diagonal (as D2). `value = sd(window RMS, ddof=1)/mean(window RMS)`. Require at least 2 complete windows (20 valid fixations); NaN if fewer or mean 0.
+    unit: "ratio"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms]
+    min_events: >-
+      at least 20 valid-coordinate fixations (2 complete 10-fixation windows)
+    missing_value_handling: >-
+      20 valid-coordinate fixations (2 windows); exception to the 10-fixation default
+    rationale: >-
+      Stability of the gaze dispersion across a task. A stability descriptor related to gaze entropy (Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861); no AD/MCI report.
+    refs: ["Shiferaw 2019"]
+
+  - name: fixation_centroid_x
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      `mean(fix_x_mcs)/media_w` over valid-coordinate fixations. Min 10.
+    unit: "fraction of media width"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 10 valid-coordinate fixations
+    missing_value_handling: >-
+      10 valid-coordinate fixations
+    rationale: >-
+      Horizontal centre of gaze over a task. AD fixates distractors and non-informative regions more (Pereira 2020, doi:10.3233/JAD-190690, PMID 32250291; Eraslan Boz 2024, doi:10.1002/alz.13478, PMID 37774122; Davis 2020, doi:10.1159/000506859, PMID 32516764). No direct x-centroid value located.
+    refs: ["Pereira 2020", "Eraslan Boz 2024", "Davis 2020"]
+
+  - name: fixation_ellipse_eccentricity
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      `x' = fix_x_mcs/media_w`, `y' = fix_y_mcs/media_h`; covariance with population moments (ddof=0): `var_x`, `var_y`, `cov_xy`. Eigenvalues `lmax/lmin = ((var_x+var_y) ± sqrt((var_x-var_y)^2 + 4cov_xy^2))/2`; `value = sqrt(1 - lmin/lmax)`, clipping small negative eigenvalues to 0. Min 20; NaN if `lmax = 0` or both eigenvalues are below `1e-12`.
+    unit: "ratio"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 20 valid-coordinate fixations
+    missing_value_handling: >-
+      20 valid-coordinate fixations (exception; a 2D covariance is unstable at 10)
+    rationale: >-
+      Elongation of the 2D fixation distribution. A 2D shape descriptor from gaze-entropy/scanpath methods (Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861); no AD/MCI report.
+    refs: ["Shiferaw 2019"]
+
+  - name: fixation_ellipse_orientation
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      Same standardised covariance as D5; `value = 0.5*atan2(2cov_xy, var_x-var_y)` in radians, converted to degrees and reduced mod 180 (axial orientation). Min 20 (exception; 2D covariance instability). NaN if the two eigenvalues differ by less than `1e-12` (isotropic covariance; orientation undefined), not 0.
+    unit: "deg"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 20 valid-coordinate fixations
+    missing_value_handling: >-
+      20 valid-coordinate fixations (exception; 2D covariance instability)
+    rationale: >-
+      Orientation of the main axis of the fixation distribution. Main-axis orientation distinguishes line-following from scattered scanning; methods-grounded but no AD/MCI report (Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861).
+    refs: ["Shiferaw 2019"]
+
+  - name: fixation_gini_occupied
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      Same line x 8-column AOI grid as `spatial_entropy`: `line_idx = argmin_j |fix_y_mcs - line_y[j]|`, `col = clip(floor((fix_x_mcs-text_left)/W_text*8), 0, 7)`. Use only occupied cells: `M = number of cells with c_i>0`, `N = sum_i c_i` over occupied cells; `G = sum_i sum_j |c_i-c_j| / (2*M*N)`. This is the Gini over occupied cells, not the full grid; it reduces the occupancy dependence of the full-grid Gini. Min 20 valid fixations (raise from 10 because the covariance/occupancy is unstable); NaN if `M=0` or `N=0`. Report the full-grid version and a finite-grid correction only as sensitivities.
+    unit: "Gini coefficient"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 20 valid-coordinate fixations
+    missing_value_handling: >-
+      20 valid-coordinate fixations (exception; occupancy/Gini instability at 10)
+    rationale: >-
+      Inequality of fixation counts across occupied stimulus cells (occupied-cell Gini). Low entropy/high concentration of gaze is the related construct; AD fixates fewer informative regions (Tokushige 2023, doi:10.3389/fnagi.2023.1123456, PMID 37025964; Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861). No direct Gini report; expect near-collinearity with occupancy and spatial entropy.
+    refs: ["Tokushige 2023", "Shiferaw 2019"]
+
+  - name: scanpath_recurrence_rate
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      Compute `px_per_deg` as in section 2; `r = 1.0*px_per_deg`. For valid-coordinate fixations `F_1..F_n` in task order, fixation `k>=3` is recurrent if `min_{j<=k-2} dist(F_j,F_k) <= r`. `value = count(recurrent k)/ (n-2)`. Min 10 valid fixations; NaN if `px_per_deg` is NaN or `n<10`; 0 is allowed if no recurrence.
+    unit: "proportion"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, amplitude_deg, start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, end_gaze_point_x_adcs_px, end_gaze_point_y_adcs_px]
+    min_events: >-
+      at least 10 valid-coordinate fixations and a finite px_per_deg
+    missing_value_handling: >-
+      10 valid fixations; `px_per_deg` requires 10 saccades in the stated amplitude range
+    rationale: >-
+      How often gaze returns to a previously fixated location, at a continuous 1-deg radius (excluding the immediate predecessor). AD/MCI show more re-reading and second-pass fixations (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223; Shah 2026, doi:10.1186/s12877-026-08171-6, PMID 43086679). This is the continuous-space version of `revisit_prop`.
+    refs: ["Fernández 2013", "Shah 2026"]
+
+  - name: scanpath_recurrence_lag
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      Over all recurrent pairs `(j,k)` with `j<=k-2` and `dist(F_j,F_k)<=r` (same `r` as D8), `value = mean(k-j)`. Min 10 valid fixations and at least one recurrent pair; NaN otherwise.
+    unit: "fixations (lag)"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, amplitude_deg, start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, end_gaze_point_x_adcs_px, end_gaze_point_y_adcs_px]
+    min_events: >-
+      at least 10 valid-coordinate fixations and at least 1 recurrent pair
+    missing_value_handling: >-
+      10 valid fixations and >=1 recurrent pair
+    rationale: >-
+      Time/step lag of the recurrences in D8; separates immediate refixation from long-range re-reading. Long-range re-reading is the MCI/AD-relevant part (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223; Shah 2026, doi:10.1186/s12877-026-08171-6, PMID 43086679); no direct lag value located.
+    refs: ["Fernández 2013", "Shah 2026"]
+
+  - name: scanpath_determinism
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      Index valid-coordinate fixations `1..n` in task order. Build the upper-triangle recurrence matrix `R_ij=1` for `1<=i<j<=n` if `dist(F_i,F_j)<=r` (same `r` as D8); diagonal and lower triangle are excluded. A diagonal run starts at `(i,j)` and extends while `R_{i+l,j+l}=1`; length `L` is the number of points in the run. Count each recurrent point once, on its unique diagonal run. `value = (recurrent points on diagonal runs of length >=2) / (total recurrent points in the upper triangle)`. These RQA features use the valid-coordinate fixation sequence, not the adjacent-transition mask; invalid/missing fixations are absent and not interpolated. Min 20 valid fixations and at least 10 recurrent points; NaN if fewer.
+    unit: "proportion"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, amplitude_deg, start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, end_gaze_point_x_adcs_px, end_gaze_point_y_adcs_px]
+    min_events: >-
+      at least 20 valid-coordinate fixations and at least 10 recurrent upper-triangle points
+    missing_value_handling: >-
+      20 valid fixations and at least 10 recurrent points in the upper triangle; NaN if fewer
+    rationale: >-
+      Regularity of the recurrence plot (RQA determinism). Recurrence quantification is established for physiological sequences (Marwan 2007, doi:10.1016/j.physrep.2006.11.001); no AD/MCI report. The entry-specific upper-triangle definition includes adjacent fixation pairs (j=i+1); the shared section-2 sentence excluding adjacent pairs applies to D8/D9, whose formulas use j<=k-2. This catalogue discrepancy is documented in the engineer note.
+    refs: ["Marwan 2007"]
+
+  - name: scanpath_laminarity
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      Same upper-triangle recurrence matrix and radius as D10. Count vertical runs by column: for each column `j`, a vertical run is `(i,j),(i+1,j),...,(i+L-1,j)` with `i<j` and all points recurrent; each recurrent point belongs to exactly one vertical run in its column. Do not also count the transposed horizontal runs, to avoid double counting. `value = (recurrent points in vertical runs of length >=2) / (total recurrent points in the upper triangle)`. Min 20 valid fixations and at least 10 recurrent points; NaN if fewer.
+    unit: "proportion"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, amplitude_deg, start_gaze_point_x_adcs_px, start_gaze_point_y_adcs_px, end_gaze_point_x_adcs_px, end_gaze_point_y_adcs_px]
+    min_events: >-
+      at least 20 valid-coordinate fixations and at least 10 recurrent upper-triangle points
+    missing_value_handling: >-
+      20 valid fixations and at least 10 recurrent points in the upper triangle; NaN if fewer
+    rationale: >-
+      Share of recurrent points on vertical/horizontal lines (stationary episodes). Marwan 2007 (doi:10.1016/j.physrep.2006.11.001); no AD/MCI report. Laminarity captures repeated fixation of the same location over consecutive steps. The entry-specific upper-triangle definition includes adjacent fixation pairs (j=i+1); the shared section-2 sentence excluding adjacent pairs applies to D8/D9, whose formulas use j<=k-2. This catalogue discrepancy is documented in the engineer note.
+    refs: ["Marwan 2007"]
+
+  - name: scanpath_sample_entropy
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      SampEn(m=2, r=0.2*SD, Chebyshev) separately for the x and y series of valid-coordinate fixations, using the same extendable-template-start definition as A6 (A is a subset of B; overlapping templates count). `value = mean(SampEn_x, SampEn_y)`. Min 30 valid fixations; NaN if either series is constant or either `B=0`/`A=0`.
+    unit: "nats (SampEn)"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms]
+    min_events: >-
+      at least 30 valid-coordinate fixations
+    missing_value_handling: >-
+      30 valid-coordinate fixations (exception)
+    rationale: >-
+      Regularity of the 2D fixation-position series. Richman & Moorman 2000 (doi:10.1152/ajpheart.2000.278.6.H2039); no AD/MCI scanpath SampEn report.
+    refs: ["Richman & Moorman 2000"]
+
+  - name: scanpath_dfa_alpha
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      `step_k = dist(F_k,F_{k+1})/sqrt(media_w^2+media_h^2)` over consecutive valid fixations; apply the DFA procedure of A7 to the step series. Min 50 steps; NaN if fewer than 50 or fewer than 4 usable box sizes.
+    unit: "scaling exponent"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 50 steps (51 valid-coordinate fixations)
+    missing_value_handling: >-
+      50 steps (51 fixations); exception
+    rationale: >-
+      Long-range correlation of scanpath step lengths. Peng 1995 (doi:10.1063/1.166141); no AD/MCI scanpath DFA report.
+    refs: ["Peng 1995"]
+
+  - name: scanpath_position_autocorr
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      `rho_x = spearmanr(x_k, x_{k+1})`, `rho_y = spearmanr(y_k, y_{k+1})` over consecutive valid-coordinate fixations. `value = mean(rho_x, rho_y)`. Min 20 fixations (19 pairs); NaN if either rho is undefined (constant series).
+    unit: "rho"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms]
+    min_events: >-
+      at least 20 valid-coordinate fixations (19 pairs)
+    missing_value_handling: >-
+      20 valid fixations
+    rationale: >-
+      Persistence of gaze position across consecutive fixations. Serial dependence of scan position (Rayner 1998, doi:10.1037/0033-2909.124.3.372); no AD/MCI report.
+    refs: ["Rayner 1998"]
+
+  - name: scanpath_max_distance
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      `max_k dist(F_k,F_1) / sqrt(media_w^2+media_h^2)` over valid-coordinate fixations. Min 10.
+    unit: "fraction of media diagonal"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms]
+    min_events: >-
+      at least 10 valid-coordinate fixations
+    missing_value_handling: >-
+      10 valid-coordinate fixations
+    rationale: >-
+      Maximum excursion from the first fixation. Exploration-range descriptor; AD scans fewer areas (Ramzaoui 2018, doi:10.3233/JAD-180043, PMID 30400086). No direct max-excursion value located.
+    refs: ["Ramzaoui 2018"]
+
+  - name: scanpath_vertical_drift
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      OLS slope of `fix_y_mcs` on fixation order `0..n-1` over valid-coordinate fixations, divided by `media_h`. Min 10.
+    unit: "media height per fixation"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms]
+    min_events: >-
+      at least 10 valid-coordinate fixations
+    missing_value_handling: >-
+      10 valid-coordinate fixations
+    rationale: >-
+      Vertical drift of gaze over the task. A vertical analogue of reading progression/scan drift (Rayner 1998, doi:10.1037/0033-2909.124.3.372); no direct report.
+    refs: ["Rayner 1998"]
+
+  - name: scanpath_acceleration
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      For transitions with `g_k = start_ms(F_{k+1}) - (start_ms(F_k)+duration_ms(F_k)) >= 5` (minimum positive gap; sub-5-ms gaps are excluded), `d_k = dist(F_k,F_{k+1})/sqrt(media_w^2+media_h^2)`, `speed_k = d_k/(g_k/1000)`, `t_k = start_ms(F_{k+1})/1000`. For consecutive speed pairs with `t_{k+1}>t_k`, `a_k = |speed_{k+1}-speed_k|/(t_{k+1}-t_k)`; value = mean(a_k). Min 9 transitions with positive gaps and 8 valid speed pairs; NaN otherwise.
+    unit: "media diagonal/s^2"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 9 transitions with positive gap and 8 valid speed pairs
+    missing_value_handling: >-
+      9 transitions with positive gap and 8 speed pairs
+    rationale: >-
+      Change in transition speed along the scanpath. Motor/oculomotor noise and speed variability (Skaramagkas 2023, doi:10.1109/RBME.2021.3066072, PMID 33729950); no AD/MCI report.
+    refs: ["Skaramagkas 2023"]
+
+  - name: scanpath_entropy_rate
+    family: scanpath_geometry
+    scope: task
+    formula: >-
+      For each fixation transition with finite `dx,dy` and non-zero distance, `theta = atan2(dy,dx)` mod 360, `sector = floor(theta/45)` in 0..7. A valid pair is two **consecutive** transitions `(k,k+1)` where both transitions are finite/non-zero; if either is invalid, adjacency is broken and no pair is formed across it. Let `S` be the set of valid pairs, `c = sector_k`, `c' = sector_{k+1}`. Estimate `p(c) = count(current=c)/|S|` and `p(c' given c) = count(current=c,next=c')/count(current=c)`, using the **same** `S` for both; sectors with no outgoing pair are excluded from `p(c)` entirely (they cannot contribute). `H = -sum_{c: count(c)>0} p(c) sum_{c'} p(c' given c) log2 p(c' given c)`, normalised by `log2(8)=3`, with `0 log 0 = 0`. Min 9 valid pairs and at least 5 distinct observed sector-pairs; NaN otherwise. Add a unit test with an invalid middle transition.
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms]
+    min_events: >-
+      at least 9 valid sector pairs and at least 5 distinct observed sector-pairs
+    missing_value_handling: >-
+      9 transitions and at least 5 distinct observed sector-pairs
+    rationale: >-
+      Predictability of the next movement direction given the current direction (order-aware). Gaze-transition/conditional entropy is a scanning-predictability measure (Krejtz 2014, doi:10.1145/2578153.2578176, title-level only; Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861). No direct AD/MCI report; exploratory.
+    refs: ["Krejtz 2014", "Shiferaw 2019"]
+
+  - name: aoi_visit_frequency_entropy
+    family: aoi_spatial
+    scope: task
+    formula: >-
+      Same line x 8-column AOI grid as `spatial_entropy`. Collapse consecutive fixations in the same cell into visits; let the visit sequence be `c_1..c_V`. `p_c = (number of visits to cell c)/V`; `H = -sum_c p_c log2(p_c) / log2(min(V, n_lines*8))`. This is a frequency entropy: permuting the visit sequence while preserving counts leaves it unchanged. Min 10 valid fixations and `V>=2`; NaN otherwise.
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms]
+    min_events: >-
+      at least 10 valid-coordinate fixations and V >= 2 visits
+    missing_value_handling: >-
+      10 valid-coordinate fixations; `V>=2`
+    rationale: >-
+      Unevenness of the frequency with which grid cells are visited (visit-frequency entropy; order-invariant). Visit-frequency entropy is a dwell-equal-weighted occupancy summary; gaze entropy is an attention/scanning measure (Krejtz 2014, doi:10.1145/2578153.2578176, title-level only; Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861). In the read-only screen it correlated with `spatial_entropy` at rho 0.96-0.99 across tasks; treat it as a descriptive summary, not an independent measurement.
+    refs: ["Krejtz 2014", "Shiferaw 2019"]
+
+  - name: aoi_transition_diagonality
+    family: aoi_spatial
+    scope: task
+    formula: >-
+      Same grid as E1. `count(consecutive valid-fixation pairs in the same cell) / count(all consecutive valid-fixation pairs)`. Min 9 transitions; NaN if denominator 0.
+    unit: "proportion"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms]
+    min_events: >-
+      at least 9 transitions
+    missing_value_handling: >-
+      9 transitions
+    rationale: >-
+      Tendency to stay in the same AOI rather than move. Within-region persistence is a gaze-transition statistic (Krejtz 2014, doi:10.1145/2578153.2578176, title-level only; Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861); no AD/MCI report.
+    refs: ["Krejtz 2014", "Shiferaw 2019"]
+
+  - name: aoi_visit_duration_mean
+    family: aoi_spatial
+    scope: task
+    formula: >-
+      Same grid/visits as E1. For each visit, `dwell = sum(duration_ms of its fixations with non-NaN duration)`; value = mean dwell over visits with at least one duration-valid fixation. On the **same fixation mask** (coordinate-valid and duration-valid) **and with an unbroken visit sequence** (no rejected/missing fixation inside a visit), complete durations give `N * fix_dur_mean / [1 + (N-1)(1-E2)]`, where `N` is the number of valid fixations and `E2` is the same-cell share. Stored `fix_dur_mean` uses all duration-valid rows, so complete durations alone are not sufficient if coordinates are missing; the direct visit-mean is retained as the single visit-duration representation. Min 10 valid fixations and at least one duration-valid visit; NaN if no such visit.
+    unit: "ms"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 10 valid-coordinate fixations and at least 1 duration-valid visit
+    missing_value_handling: >-
+      10 valid-coordinate fixations and at least one duration-valid visit
+    rationale: >-
+      Dwell time per AOI visit. Longer distractor dwell in AD visual search and longer visit duration in Aβ+ MCI (Pereira 2020, doi:10.3233/JAD-190690, PMID 32250291; Eraslan Boz 2024, doi:10.1002/alz.13478, PMID 37774122; Wang 2026, doi:10.1177/13872877261461540, PMID 42340330).
+    refs: ["Pereira 2020", "Eraslan Boz 2024", "Wang 2026"]
+
+  - name: central_bias_index
+    family: aoi_spatial
+    scope: task
+    formula: >-
+      Share of valid-coordinate fixations with `media_w/4 <= x < 3*media_w/4` AND `media_h/4 <= y < 3*media_h/4`. Min 10.
+    unit: "proportion"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 10 valid-coordinate fixations
+    missing_value_handling: >-
+      10 valid-coordinate fixations
+    rationale: >-
+      Concentration of fixations in the central part of the stimulus. Stronger central bias in schizophrenia (Silberg 2019, doi:10.1007/s00406-017-0863-1, PMID 29305645); AD fixates peripheral/non-informative regions more (Davis 2020, doi:10.1159/000506859, PMID 32516764). No direct central-bias index in AD.
+    refs: ["Silberg 2019", "Davis 2020"]
+
+  - name: fixation_eccentricity_cv
+    family: aoi_spatial
+    scope: task
+    formula: >-
+      `e_k = dist((x_k,y_k),(media_w/2,media_h/2))/sqrt(media_w^2+media_h^2)`; `value = sd(e, ddof=1)/mean(e)`. Min 10; NaN if mean 0.
+    unit: "ratio"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 10 valid-coordinate fixations
+    missing_value_handling: >-
+      10 valid-coordinate fixations
+    rationale: >-
+      Variability of the distance of fixations from the stimulus centre. A radial-variability descriptor related to central bias (Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861); no AD/MCI report.
+    refs: ["Shiferaw 2019"]
+
+  - name: fixation_quadrant_transition_rate
+    family: aoi_spatial
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      2x2 quadrants split at `media_w/2`, `media_h/2`; `count(consecutive valid-fixation pairs with different quadrant) / (task_duration_s/60)`. Min 9 transitions; NaN if duration 0. Reading tasks only.
+    unit: "transitions/min"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, end_ms]
+    min_events: >-
+      at least 9 transitions and positive task duration
+    missing_value_handling: >-
+      9 transitions
+    rationale: >-
+      How often gaze crosses between screen quadrants. A coarse large-reorientation measure; KD quadrant transitions are reported in concussion/MS (Hainline 2017, doi:10.1007/s00415-017-8484-1, PMID 28389741); Hannonen 2022 is the prior AD/KD cohort, not concussion/MS. No direct reading rate; exploratory extension.
+    refs: ["Hainline 2017", "Hannonen 2022"]
+
+  - name: gaze_angle_circular_mean
+    family: aoi_spatial
+    scope: task
+    formula: >-
+      `theta_k = atan2(y_k-media_h/2, x_k-media_w/2)` mod 360; `R = sqrt((mean cos)^2+(mean sin)^2)`; mean angle = `atan2(mean sin, mean cos)`; min 10; NaN if `R=0`.
+    unit: "deg"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 10 valid-coordinate fixations
+    missing_value_handling: >-
+      10 valid-coordinate fixations
+    rationale: >-
+      Mean polar angle of fixations around the stimulus centre. Polar-position descriptor from scanpath methods (Shiferaw 2019, doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861); no AD/MCI report.
+    refs: ["Shiferaw 2019"]
+
+  - name: gaze_angle_circular_sd
+    family: aoi_spatial
+    scope: task
+    formula: >-
+      Same angles as E8; `SD = sqrt(-2 ln R)` radians, converted to degrees. Min 10; NaN if `R<=0`.
+    unit: "deg"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs]
+    min_events: >-
+      at least 10 valid-coordinate fixations
+    missing_value_handling: >-
+      10 valid-coordinate fixations
+    rationale: >-
+      Directional dispersion of fixation positions around the centre. Shiferaw 2019 (doi:10.1016/j.neubiorev.2018.12.007, PMID 30621861); no AD/MCI report.
+    refs: ["Shiferaw 2019"]
+
+  - name: line_transition_time
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Use the catalogue's `return_sweep` transitions (globals.transitions). For each RS transition `k`, `g = start_ms(F_{k+1}) - (start_ms(F_k)+duration_ms(F_k))`; value = mean(g) over RS transitions with `g>0`. This is a between-fixation gap, not a stimulus-locked return-sweep duration; the read-only screen found 46 practice and 259 main-reading gaps >500 ms, so exclude `g>500 ms` in a track-loss sensitivity. Min 2 RS with positive g; NaN otherwise.
+    unit: "ms"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 2 return sweeps with positive gap
+    missing_value_handling: >-
+      2 return sweeps with positive gap
+    rationale: >-
+      Between-fixation gap on a return-sweep-classified line change. Return-sweep targeting and corrective saccades are aberrant in schizophrenia multi-line reading (not AD/MCI; transfer evidence; Christofalos 2024, doi:10.1177/17470218231220752, PMID 38053311); return sweeps are a standard reading measure (Rayner 1998, doi:10.1037/0033-2909.124.3.372). No direct AD value located. The construct is a gap on a classified pair, so a track-loss sensitivity is mandatory.
+    refs: ["Christofalos 2024", "Rayner 1998"]
+
+  - name: line_initial_fix_count
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Use the robust line visits defined in section 2 (return-sweep/clustering segmentation; a visit must meet **both** the >=2-fixation and >=100-ms-dwell cutoffs; title excluded). For each line with at least one visit, take its first visit and count its fixations. Value = mean count over such lines. Min 3 lines with a first visit; NaN otherwise. Report the naive nearest-line version only as a sensitivity, not as the feature.
+    unit: "fixations"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 3 lines with a first visit
+    missing_value_handling: >-
+      3 lines with a first visit
+    rationale: >-
+      Number of fixations on a line before leaving it for the first time (first-pass line load). More fixations per line in AD reading is a sentence-level transfer (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223; Lueck 2000, PMID 10780625); Fernández is single-sentence reading, not multi-line, so F2 is a line-level transfer, not a direct AD multi-line result.
+    refs: ["Fernández 2013", "Lueck 2000"]
+
+  - name: line_final_fix_count
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Same line visits as F2. For each line with at least two visits, take its last visit and count its fixations; value = mean over such lines. Min 2 lines with at least two visits; NaN otherwise.
+    unit: "fixations"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 2 lines with at least two visits
+    missing_value_handling: >-
+      2 lines with at least two visits
+    rationale: >-
+      Number of fixations in the final visit to a line (final-pass load). More second-pass/final-pass fixations in AD (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223). No direct count.
+    refs: ["Fernández 2013"]
+
+  - name: line_revisit_rate
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Same line visits as F2. `value = (number of lines with at least two visits) / (number of lines with at least one visit)`. Min 3 lines visited; NaN otherwise.
+    unit: "proportion"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 3 lines visited
+    missing_value_handling: >-
+      3 lines visited
+    rationale: >-
+      How often a line is re-read. MCI shows more re-reading episodes (Shah 2026, doi:10.1186/s12877-026-08171-6, PMID 43086679); AD shows more second-pass fixations (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223); reading re-reading patterns in older adults (Zuo 2026, doi:10.1002/dad2.70464, PMID 42719555).
+    refs: ["Shah 2026", "Fernández 2013", "Zuo 2026"]
+
+  - name: first_arrival_fix_prop
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Use the same body-reading eligibility mask as F2-F4: coordinate-valid fixations excluding the title line and fixations discarded by the robust-assignment rejection. Order the eligible fixations `1..n`. Let `line_last` be the maximum assigned `line_idx`, and `j*` the ordered index of the first fixation assigned to `line_last`. `value = j*/n`; the arrival fixation is included. For the primary version, require completion (the final body line was reached); for non-finishers report `reading_last_line_reached` separately and return NaN for F5. Min 10 valid fixations and a non-empty `line_last`; NaN otherwise.
+    unit: "proportion of eligible fixation index"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 10 eligible body-reading fixations and completion of the final body line
+    missing_value_handling: >-
+      10 valid fixations
+    rationale: >-
+      Fraction of coordinate-valid fixations through the first arrival at the furthest observed line. Separates first-pass from second-pass processing; AD has more second-pass fixations (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223). No direct first-pass proportion.
+    refs: ["Fernández 2013"]
+
+  - name: repeat_line_visit_fix_prop
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Same line visits and body-reading eligibility mask as F2/F5 (title excluded, robust-assignment-discarded fixations excluded). For each line, the first visit is first pass; any later visit is a repeat visit. `value = count(fixations in repeat visits) / count(all eligible fixations)`. The denominator is all body-reading eligible fixations, not only fixations on revisited lines; lines with one visit contribute 0 to the numerator. Min 10 valid fixations and at least 2 lines visited; NaN otherwise. If there are no repeat visits, 0 is valid.
+    unit: "proportion"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 10 eligible fixations and at least 2 lines visited
+    missing_value_handling: >-
+      10 valid fixations and at least 2 lines visited
+    rationale: >-
+      Share of coordinate-valid fixations spent in repeat visits to a line. AD had more second-pass fixations than controls (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223); MCI re-reading (Shah 2026, doi:10.1186/s12877-026-08171-6, PMID 43086679).
+    refs: ["Fernández 2013", "Shah 2026"]
+
+  - name: first_arrival_regression_rate
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Use the ordered fixation index and `j*` from F5. Eligible transitions are those whose arrival fixation index is strictly less than `j*` (`k+1 < j*`); the transition that arrives at `j*` is excluded. Count those classified `regression` (globals.transitions: not RS/ILR/refix and `dx<0`); `value = count / number of eligible transitions`. Require completion for the primary version; otherwise NaN and report the last line reached. Min 9 eligible transitions; NaN if denominator 0.
+    unit: "proportion"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 9 eligible transitions before the first arrival and completion
+    missing_value_handling: >-
+      9 transitions before `t*`
+    rationale: >-
+      Regressions made before the first arrival at the furthest observed line. AD makes more regressions overall (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223; Lueck 2000, PMID 10780625); the first-pass split is not reported.
+    refs: ["Fernández 2013", "Lueck 2000"]
+
+  - name: line_direction_reversal_rate
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Within each line visit (F2), compute the displacement sequence `dx_i = x_{i+1}-x_i` between adjacent fixations. An eligible comparison is an adjacent displacement pair `(dx_i, dx_{i+1})` where both are finite and non-zero. `value = count(dx_i * dx_{i+1} < 0) / count(eligible comparisons)`. A zero or non-finite displacement is not eligible and breaks the chain: comparisons across it are not counted. Min 9 eligible comparisons; NaN if denominator 0.
+    unit: "proportion"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 9 eligible within-line displacement pairs
+    missing_value_handling: >-
+      9 within-line pairs
+    rationale: >-
+      Within-line back-and-forth scanning. Within-line regressions/backtracking are more frequent in AD (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223); no direct rate.
+    refs: ["Fernández 2013"]
+
+  - name: line_dwell_cv
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      For each line with at least one duration-valid fixation, `dwell_line = sum(duration_ms of its fixations)`. `value = sd(dwell_line, ddof=1)/mean(dwell_line)` over lines with >=1 duration-valid fixation. Min 3 such lines; NaN if mean 0.
+    unit: "ratio"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 3 lines with duration-valid fixations
+    missing_value_handling: >-
+      3 lines with duration-valid fixations
+    rationale: >-
+      Variability of time spent per line. Reading rhythm irregularity in AD (Lueck 2000, PMID 10780625); no direct CV.
+    refs: ["Lueck 2000"]
+
+  - name: line_dwell_trend
+    family: reading
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      `spearmanr(line_idx, dwell_line)` over lines with >=1 duration-valid fixation; min 3 lines; NaN if constant.
+    unit: "rho"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 3 lines with duration-valid fixations
+    missing_value_handling: >-
+      3 lines
+    rationale: >-
+      Whether lines are read more slowly as the text progresses. Time-on-task/fatigue analogue (Sprenger 2013, doi:10.3389/fpsyg.2013.00737, PMID 24130547); no direct AD/MCI line-level trend.
+    refs: ["Sprenger 2013"]
+
+  - name: kd_row_dwell_cv
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      Use the robust KD row assignment defined in section 2 (minimum 2-fixation runs/hysteresis). For each row with at least one duration-valid fixation, `dwell_row = sum(duration_ms of its fixations)`. `value = sd(dwell_row, ddof=1)/mean(dwell_row)` over rows with >=1 duration-valid fixation. Min 10 valid fixations and >=3 rows with duration-valid fixations; NaN if mean 0.
+    unit: "ratio"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 10 valid fixations and 3 rows with duration-valid fixations
+    missing_value_handling: >-
+      10 valid fixations and 3 rows
+    rationale: >-
+      Variability of total time spent per row of the card. KD time is prolonged in AD/MCI, concussion and MS (Galetta 2017, doi:10.1097/WAD.0000000000000157, PMID 27299935; Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117; Rizzo 2016, doi:10.1002/acn3.345, PMID 27752515; Hainline 2017, doi:10.1007/s00415-017-8484-1, PMID 28389741). Row-level CV itself is not reported.
+    refs: ["Galetta 2017", "Hannonen 2022", "Rizzo 2016", "Hainline 2017"]
+
+  - name: kd_row_dwell_trend
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      `spearmanr(row_idx, dwell_row)` over rows with >=1 duration-valid fixation; min 10 valid fixations and >=3 rows; NaN if constant.
+    unit: "rho"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 10 valid fixations and 3 rows with duration-valid fixations
+    missing_value_handling: >-
+      10 valid fixations and 3 rows
+    rationale: >-
+      Whether rows slow down toward the end of the card. Time-on-task/fatigue analogue (Sprenger 2013, doi:10.3389/fpsyg.2013.00737, PMID 24130547); no direct KD row trend.
+    refs: ["Sprenger 2013"]
+
+  - name: kd_row_transition_mean
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      For consecutive valid-coordinate fixations `F_k, F_{k+1}` under the robust row assignment defined in section 2, with `row_{k+1} = row_k + 1` (the next row), `g = start_ms(F_{k+1}) - (start_ms(F_k)+duration_ms(F_k))`. Value = mean(g) over such transitions with `g>0`. This is a next-row gap, not a general row-transition time; it excludes row jumps larger than one. Min 2 qualifying transitions; NaN otherwise.
+    unit: "ms"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 2 next-row transitions with positive gap
+    missing_value_handling: >-
+      2 next-row transitions with positive gap
+    rationale: >-
+      Next-row gap time (time between a fixation on row r and the next fixation on row r+1). Row-to-row gap time is a **row-gap analogue**, not the published inter-saccadic interval: the cited ISI is 324 vs 286 ms in concussion (Rizzo 2016, doi:10.1002/acn3.345, PMID 27752515) and 362 vs 286 ms in MS (Hainline 2017, doi:10.1007/s00415-017-8484-1, PMID 28389741), neither AD/MCI. No direct AD/MCI value.
+    refs: ["Rizzo 2016", "Hainline 2017"]
+
+  - name: kd_row_transition_cv
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      `sd(g, ddof=1)/mean(g)` over the same positive next-row gaps as G3. Min 3 qualifying transitions; NaN if fewer or mean 0.
+    unit: "ratio"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 3 next-row positive-gap transitions
+    missing_value_handling: >-
+      3 next-row positive-gap transitions
+    rationale: >-
+      Variability of next-row gap times. Variability of KD row transitions is a natural companion to the ISI prolongation (Rizzo 2016, doi:10.1002/acn3.345, PMID 27752515); no direct CV.
+    refs: ["Rizzo 2016"]
+
+  - name: kd_row_regression_count
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      Count consecutive valid-coordinate fixation transitions under the robust row assignment defined in section 2, with `row_{k+1} < row_k` (upward) and `|dy_k| > 0.5*line_spacing`. Min 9 transitions; 0 is a valid count; NaN if fewer than 9 transitions.
+    unit: "count"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 9 transitions
+    missing_value_handling: >-
+      9 transitions
+    rationale: >-
+      Returns to a previously read row. KD errors are higher in AD (Hannonen 2022, doi:10.3233/JAD-215551, PMID 35662117; Galetta 2017, doi:10.1097/WAD.0000000000000157, PMID 27299935); row returns are a scanning-error analogue.
+    refs: ["Hannonen 2022", "Galetta 2017"]
+
+  - name: kd_unvisited_rows
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      Number of row indices in the card's `line_y` with zero valid-coordinate fixations under the robust row assignment in section 2. Interpret conditional on the last row reached/completion: report `kd_last_row_reached` alongside G6; a subject who stops early has unvisited rows that are not skipping. Min 1 valid fixation; 0 is valid; NaN if no valid fixation.
+    unit: "rows"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 1 valid fixation
+    missing_value_handling: >-
+      1 valid fixation
+    rationale: >-
+      Rows not visited, conditional on how far the card was read (unvisited rows, not pure skipping). Row/line skipping is a reading-efficiency construct; AD shows more line/word skipping (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223). No direct KD row-skip report.
+    refs: ["Fernández 2013"]
+
+  - name: kd_row_visit_frequency_entropy
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      Collapse consecutive same-row fixations into robust row visits defined in section 2; let the visit sequence be `r_1..r_V`. `p_r = (number of visits to row r)/V`; `H = -sum_r p_r log2(p_r)/log2(min(V, n_rows))`. This is a frequency entropy: permuting the visit sequence while preserving counts leaves it unchanged. Min 10 valid fixations and `V>=2`; NaN otherwise.
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 10 valid fixations and V >= 2 visits
+    missing_value_handling: >-
+      10 valid fixations and 2 visits
+    rationale: >-
+      Unevenness of the frequency with which KD rows are visited (order-invariant). AD fixates fewer informative regions and scans less (Tokushige 2023, doi:10.3389/fnagi.2023.1123456, PMID 37025964; Eraslan Boz 2023, doi:10.1016/j.ijpsycho.2023.06.009, PMID 37355041); no direct KD row-visit frequency report.
+    refs: ["Tokushige 2023", "Eraslan Boz 2023"]
+
+  - name: kd_column_progression_slope
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      Within each row visit, fit OLS slope of `fix_x_mcs` on within-visit fixation order `0..m-1`; average over row visits with `m>=3` fixations. Min 2 such visits; NaN otherwise.
+    unit: "px/fixation"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 2 row visits with at least 3 fixations
+    missing_value_handling: >-
+      2 row visits with >=3 fixations
+    rationale: >-
+      Horizontal progression within a row. Forward saccade length is shorter in AD (Fernández 2013, doi:10.1167/iovs.13-12877, PMID 24282223); no direct KD within-row slope.
+    refs: ["Fernández 2013"]
+
+  - name: kd_horizontal_scan_speed
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      For consecutive valid-coordinate fixations in the same row visit with `g = start_ms(F_{k+1}) - (start_ms(F_k)+duration_ms(F_k)) >= 5` (minimum positive gap; sub-5-ms gaps are excluded), `speed = (|dx|/W_text)/(g/1000)` in text widths/s; value = mean over such pairs. Min 9 same-row positive-gap pairs; NaN otherwise.
+    unit: "text widths/s"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 9 same-row positive-gap pairs
+    missing_value_handling: >-
+      9 same-row positive-gap pairs
+    rationale: >-
+      Horizontal scanning speed along a row. KD slowing is mostly time, not saccade kinematics (Rizzo 2016, doi:10.1002/acn3.345, PMID 27752515); no direct horizontal-speed value.
+    refs: ["Rizzo 2016"]
+
+  - name: kd_row_landing_x
+    family: kd_row_structure
+    scope: task
+    tasks: [KD_demo, KD_1, KD_2, KD_3]
+    formula: >-
+      For each row with at least one robust visit (defined in section 2), take the first fixation of its first visit; `value = mean((x - text_left)/W_text)` over rows with a first visit. Min 2 rows with a first visit; NaN otherwise. Re-entries are excluded from this landing measure.
+    unit: "fraction of text width"
+    required_inputs: [event_type, fix_x_mcs, fix_y_mcs, start_ms, duration_ms]
+    min_events: >-
+      at least 2 rows with a first visit
+    missing_value_handling: >-
+      2 rows with a first visit
+    rationale: >-
+      Where gaze lands at the start of each row. Return-sweep landing undershoot is a reading analogue (Christofalos 2024, doi:10.1177/17470218231220752, PMID 38053311); no direct KD value.
+    refs: ["Christofalos 2024"]
+
+  - name: pupil_kurtosis
+    family: pupil
+    scope: task
+    formula: >-
+      `scipy.stats.kurtosis(event_pupil, fisher=True, bias=False)` over the task's Fixation rows with non-NaN event_pupil. Min 20 valid fixations; NaN if fewer or zero variance.
+    unit: "dimensionless (excess kurtosis)"
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: >-
+      at least 20 valid pupil fixations
+    missing_value_handling: >-
+      20 valid pupil fixations
+    rationale: >-
+      Tail weight of the pupil-size distribution. Pupil-size variation is a strong AD/MCI classifier feature (Shah 2025, doi:10.1109/TNSRE.2025.3561043, PMID 40232896); task-evoked pupil dilation is reduced in MCI (Opwonya 2024, doi:10.1002/dad2.70019, PMID 39391021); pupillometry is a cognitive-load index (Laeng 2012, doi:10.1177/1745691611427305, PMID 26168419). Kurtosis itself is not reported.
+    refs: ["Shah 2025", "Opwonya 2024", "Laeng 2012"]
+
+  - name: pupil_entropy
+    family: pupil
+    scope: task
+    formula: >-
+      Bins of 0.1 mm: `b = floor((event_pupil - min(event_pupil))/0.1)`, `B = max(b)+1`; `H = -sum_b p_b log2(p_b)/log2(B)`. Min 10 valid fixations; NaN if fewer or `B<2`.
+    unit: "ratio (normalised entropy)"
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: >-
+      at least 10 valid pupil fixations and at least 2 non-empty 0.1 mm bins
+    missing_value_handling: >-
+      10 valid pupil fixations
+    rationale: >-
+      Dispersion of pupil sizes across the range. Pupil variability is a strong classifier feature (Shah 2025, doi:10.1109/TNSRE.2025.3561043, PMID 40232896); no direct entropy report.
+    refs: ["Shah 2025"]
+
+  - name: pupil_p90
+    family: pupil
+    scope: task
+    formula: >-
+      90th percentile (numpy linear) of `event_pupil` over Fixation rows. Min 10 valid fixations.
+    unit: "mm"
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: >-
+      at least 10 valid pupil fixations
+    missing_value_handling: >-
+      10 valid pupil fixations
+    rationale: >-
+      Upper tail of pupil size. Reduced task-evoked dilation in MCI (Opwonya 2024, doi:10.1002/dad2.70019, PMID 39391021); pupil variability is a strong feature (Shah 2025, doi:10.1109/TNSRE.2025.3561043, PMID 40232896). H3 correlates 0.96-0.99 with the task pupil median in the read-only screen, so it is demoted unless upper-tail information conditional on pupil level is the hypothesis.
+    refs: ["Opwonya 2024", "Shah 2025"]
+
+  - name: pupil_initial
+    family: pupil
+    scope: task
+    formula: >-
+      Median `event_pupil` over the first 10 valid Fixation rows by `start_ms` (ties by `end_ms`). Min 10 valid fixations; when fewer than 20 valid fixations exist, the early and late 10-fixation windows overlap, so report the overlap.
+    unit: "mm"
+    required_inputs: [event_type, start_ms, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: >-
+      at least 10 valid pupil fixations
+    missing_value_handling: >-
+      10 valid pupil fixations
+    rationale: >-
+      Pupil level at the start of the task. Baseline/early pupil differences and smaller task-evoked dilation in MCI (Opwonya 2024, doi:10.1002/dad2.70019, PMID 39391021); no direct initial-level feature.
+    refs: ["Opwonya 2024"]
+
+  - name: pupil_final
+    family: pupil
+    scope: task
+    formula: >-
+      Median `event_pupil` over the last 10 valid Fixation rows by `start_ms` (ties by `end_ms`). Min 10 valid fixations; when fewer than 20 valid fixations exist, the early and late 10-fixation windows overlap, so report the overlap.
+    unit: "mm"
+    required_inputs: [event_type, start_ms, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: >-
+      at least 10 valid pupil fixations
+    missing_value_handling: >-
+      10 valid pupil fixations
+    rationale: >-
+      Pupil level at the end of the task. Complements the pupil trend; reduced task-evoked modulation in AD/MCI (Opwonya 2024, doi:10.1002/dad2.70019, PMID 39391021). No direct final-level feature.
+    refs: ["Opwonya 2024"]
+
+  - name: pupil_cv_saccade
+    family: pupil
+    scope: task
+    formula: >-
+      `event_pupil` over Saccade rows; `sd(ddof=1)/mean`; min 10 valid saccade pupil values; NaN if mean 0.
+    unit: "ratio"
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: >-
+      at least 10 valid saccade pupil values
+    missing_value_handling: >-
+      10 valid saccade pupil values
+    rationale: >-
+      Relative variability of pupil size during saccades. Pupil variability is a strong classifier feature (Shah 2025, doi:10.1109/TNSRE.2025.3561043, PMID 40232896); the 49-set `pupil_fixation_minus_saccade_mm` is a level difference, not saccade variability.
+    refs: ["Shah 2025"]
+
+  - name: pupil_change_saccade
+    family: pupil
+    scope: task
+    formula: >-
+      For each Saccade row and each eye with both start and end samples valid (`pupil>0`, validity<=1), `|end_pupil - start_pupil|`; average over available eyes; value = mean over saccades with at least one valid eye pair. Min 10 such saccades.
+    unit: "mm"
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: >-
+      at least 10 saccades with at least one valid eye pair
+    missing_value_handling: >-
+      10 saccades with at least one valid eye pair
+    rationale: >-
+      Within-saccade pupil change. Saccadic pupil change is a within-event dynamic; no direct AD/MCI report. The closest constructs are the pupil variability feature (Shah 2025, doi:10.1109/TNSRE.2025.3561043, PMID 40232896) and the 49-set fixation-minus-saccade level difference.
+    refs: ["Shah 2025"]
+
+  - name: pupil_asym_cv
+    family: pupil
+    scope: task
+    formula: >-
+      For each Fixation row with both pupil_L and pupil_R non-NaN (each the mean of valid start/end samples), `a = |pupil_L - pupil_R|`; `value = sd(a, ddof=1)/mean(a)`. Min 10 such fixations; NaN if mean 0.
+    unit: "ratio"
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: >-
+      at least 10 fixations with both eyes valid
+    missing_value_handling: >-
+      10 fixations with both eyes valid
+    rationale: >-
+      Variability of the inter-eye pupil difference. Inter-eye pupil difference is a measurement-asymmetry/quality control; no direct disease report. Pupil methods (Fink 2024, doi:10.3758/s13428-023-02098-1, PMID 37351785).
+    refs: ["Fink 2024"]
+
+  - name: pupil_dilation_rate
+    family: pupil
+    scope: task
+    formula: >-
+      For consecutive Fixation rows with valid `event_pupil` and `dt = (start_ms(F_{k+1})-start_ms(F_k))/1000 > 0`, `delta = pupil_{k+1}-pupil_k`; value = mean(`delta/dt`) over pairs with `delta>0`. Min 10 valid consecutive pairs and >=3 positive deltas; NaN otherwise.
+    unit: "mm/s"
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right, start_ms]
+    min_events: >-
+      at least 10 valid consecutive pupil pairs and at least 3 positive deltas
+    missing_value_handling: >-
+      10 valid pairs and 3 positive deltas
+    rationale: >-
+      Speed of pupil dilation between consecutive fixations (signed event-average changes). Task-evoked pupil response is attenuated in MCI (Opwonya 2024, doi:10.1002/dad2.70019, PMID 39391021); no direct dilation-rate feature. H9/H10 are signed changes between event-averaged pupil values and can reflect eye switching, gaze position or track loss, not only neural pupil dynamics.
+    refs: ["Opwonya 2024"]
+
+  - name: pupil_constriction_rate
+    family: pupil
+    scope: task
+    formula: >-
+      Same pairs as H9; value = mean(`|delta|/dt`) over pairs with `delta<0`. Min 10 valid pairs and >=3 negative deltas; NaN otherwise.
+    unit: "mm/s"
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right, start_validity_left, end_validity_left, start_validity_right, end_validity_right, start_ms]
+    min_events: >-
+      at least 10 valid consecutive pupil pairs and at least 3 negative deltas
+    missing_value_handling: >-
+      10 valid pairs and 3 negative deltas
+    rationale: >-
+      Speed of pupil constriction between consecutive fixations (signed event-average changes). Constriction is the paired dynamic to dilation; no direct AD/MCI report. Pupil methods (Fink 2024, doi:10.3758/s13428-023-02098-1, PMID 37351785).
+    refs: ["Fink 2024"]
+
+  - name: blink_dur_cv
+    family: blink_loss
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      For gaps with `75 <= gap_ms <= 500`, `value = sd(gap_ms, ddof=1)/mean(gap_ms)`. Min 3 blink gaps; NaN if fewer or mean 0.
+    unit: "ratio"
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: >-
+      at least 3 blink-like gaps (75-500 ms)
+    missing_value_handling: >-
+      3 blink-like gaps
+    rationale: >-
+      Variability of blink-like gap duration. Blink rate is increased in MCI and decreased in AD (D'Antonio 2021, doi:10.2174/1567205019666211227102706, PMID 34961444). Blink-duration variability is not reported; blink is an unlabelled gap proxy.
+    refs: ["D'Antonio 2021"]
+
+  - name: blink_interval_cv
+    family: blink_loss
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      For consecutive blink-like gaps (75-500 ms), let `g_i` be the gap start (`end_ms` of the event before the gap); `interval_i = g_{i+1}-g_i`; `value = sd(interval, ddof=1)/mean(interval)`. Min 4 blink gaps (3 intervals); NaN if fewer or mean 0.
+    unit: "ratio"
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: >-
+      at least 4 blink-like gaps (3 intervals)
+    missing_value_handling: >-
+      4 blink-like gaps
+    rationale: >-
+      Regularity of blinking. Blink rate differs in AD/MCI (D'Antonio 2021, doi:10.2174/1567205019666211227102706, PMID 34961444); timing variability is not reported.
+    refs: ["D'Antonio 2021"]
+
+  - name: blink_rate_trend
+    family: blink_loss
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Split the task window `[t0,t1]` into 4 equal-duration bins. For each bin, `rate_b = count(blink gap midpoints in bin)/(bin duration in minutes)`. `value = spearmanr(bin index 1..4, rate_b)`. Min 3 blink gaps and all 4 bins with positive duration; NaN if fewer or constant.
+    unit: "rho"
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: >-
+      at least 3 blink-like gaps and 4 positive-duration bins
+    missing_value_handling: >-
+      3 blink-like gaps and 4 positive-duration bins
+    rationale: >-
+      Whether blinking increases or decreases over a task. Fatigue/time-on-task interpretation is speculative; no direct AD/MCI trend (D'Antonio 2021, doi:10.2174/1567205019666211227102706, PMID 34961444). Exploratory.
+    refs: ["D'Antonio 2021"]
+
+  - name: blink_burst_rate
+    family: blink_loss
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      Count pairs of consecutive blink-like gaps with `g_{i+1}-g_i < 2000 ms`; `value = count / (task duration in minutes)`. Min 3 blink gaps; 0 is valid.
+    unit: "bursts/min"
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: >-
+      at least 3 blink-like gaps and positive task duration
+    missing_value_handling: >-
+      3 blink-like gaps
+    rationale: >-
+      Clustering of blinks. Blink clustering is a temporal-pattern descriptor; no direct AD/MCI report (D'Antonio 2021, doi:10.2174/1567205019666211227102706, PMID 34961444). Exploratory.
+    refs: ["D'Antonio 2021"]
+
+  - name: long_loss_dur_mean
+    family: blink_loss
+    scope: task
+    tasks: [lukeminen_1]
+    formula: >-
+      Mean `gap_ms` over gaps `>500 ms`. Min 1 long gap; NaN if none.
+    unit: "ms"
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: >-
+      at least 1 gap > 500 ms
+    missing_value_handling: >-
+      1 long gap
+    rationale: >-
+      Mean duration of long track-loss/looking-away episodes. Attention lapses/looking away are a quality/confound construct (Holmqvist 2012, doi:10.1145/2168556.2168563, title-level only). No direct AD/MCI disease report.
+    refs: ["Holmqvist 2012"]
+
+  - name: long_loss_rate
+    family: blink_loss
+    scope: task
+    formula: >-
+      `count(gaps > 500 ms) / (task duration in minutes)`. Min 1 gap-eligible task (>=2 events); 0 is valid; NaN if fewer than 2 events or duration 0.
+    unit: "episodes/min"
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: >-
+      at least 2 events and positive task duration
+    missing_value_handling: >-
+      1 gap-eligible task
+    rationale: >-
+      Long track-loss/looking-away episodes per minute. Attention lapses are a quality/confound feature (Holmqvist 2012, doi:10.1145/2168556.2168563, title-level only); no direct AD/MCI report.
+    refs: ["Holmqvist 2012"]
+
+  - name: post_blink_fix_dur
+    family: blink_loss
+    scope: task
+    tasks: [lukeminen_harj, lukeminen_1]
+    formula: >-
+      A blink-like gap lies between consecutive events `e_i, e_{i+1}` in the same reading task: gap start = `end_ms(e_i)`, gap end = `start_ms(e_{i+1})`. For each gap, search forward within the same task for the first Fixation row with `start_ms >= start_ms(e_{i+1})` (the following event's start, not the preceding event's end); if that fixation is the following event itself, it qualifies. If the first qualifying fixation has NaN `duration_ms`, exclude the gap (do not advance to a later fixation). Deduplicate by fixation index: if several gaps precede the same fixation, count that fixation once. `value = mean(duration_ms)` over distinct qualifying fixations. Min 3 distinct qualifying fixations; NaN otherwise.
+    unit: "ms"
+    required_inputs: [trial_id, event_type, start_ms, end_ms, duration_ms]
+    min_events: >-
+      at least 3 distinct qualifying following fixations
+    missing_value_handling: >-
+      3 blink-like gaps with a following fixation
+    rationale: >-
+      Fixation duration immediately after a blink. Blinks reset attention/luminance; no direct AD/MCI report (Rayner 1998, doi:10.1037/0033-2909.124.3.372). Exploratory.
+    refs: ["Rayner 1998"]
+
+  - name: fixation_floor_prop
+    family: data_quality
+    scope: task
+    formula: >-
+      `count(60 <= duration_ms <= 80) / count(Fixation rows)` over all fixations with non-NaN duration. Min 10 fixations; NaN if fewer.
+    unit: "proportion"
+    required_inputs: [event_type, duration_ms]
+    min_events: >-
+      at least 10 fixations with non-NaN duration
+    missing_value_handling: >-
+      10 fixations
+    rationale: >-
+      Share of fixations at the I-VT duration floor, an indicator of filter settings or tracking loss. Data-quality artefact; earlier audit flagged sessions with median fixation duration 93-100 ms. Quality guidance: Holmqvist 2012 (doi:10.1145/2168556.2168563, title-level only). Not a disease marker.
+    refs: ["Holmqvist 2012"]
+
+  - name: view_dist_slope
+    family: data_quality
+    scope: task
+    formula: >-
+      Per event, `z = mean` of the valid `start_eye_pos_left_z_adcs_mm` (validity_left<=1) and `start_eye_pos_right_z_adcs_mm` (validity_right<=1); OLS slope of `z` on `t=(start_ms-t0)/1000` over events with a valid z. Min 10 valid events; NaN otherwise.
+    unit: "mm/s"
+    required_inputs: [start_eye_pos_left_z_adcs_mm, start_eye_pos_right_z_adcs_mm, start_validity_left, start_validity_right, start_ms]
+    min_events: >-
+      at least 10 events with a valid eye z and non-constant time
+    missing_value_handling: >-
+      10 events with a valid eye z
+    rationale: >-
+      Drift of viewing distance over the task (head movement toward/away from the screen). Viewing distance scales the px-to-deg conversion and pupil geometry; posture/head-movement confound (Niehorster 2024, doi:10.3758/s13428-023-02105-5, PMID 37326770). Not a disease marker.
+    refs: ["Niehorster 2024"]
+
+# ---------------------------------------------------------------------------
+# Common features (session level, union of the 6 tasks). The 17 designed ones are not functions of task features.
+# EXCEPTIONS (user-requested): total_duration_s and total_fixation_count are EXACT sums of the six task columns
+# task_duration_s__* and fix_count__*. blink_rate_pm and long_loss_frac share total_task_time_ms as denominator.
+# ---------------------------------------------------------------------------
+common_features:
+
+  - name: blink_rate_pm
+    family: blink_loss
+    scope: common
+    formula: count(gaps with 75 <= gap_ms <= 500) / (total_task_time_ms / 60000)
+    unit: per min
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: 1 gap-eligible task
+    missing_value_handling: NaN only if no task has >= 2 events
+    rationale: >-
+      Blink-like gaps (no usable samples for 75-500 ms; Tobii does not label blinks, so this is a proxy).
+      Link of blink rate to dopaminergic state/attention is general knowledge, not from the BEGAD
+      literature review (no ref checked). No task-level blink feature exists, so not deterministic.
+    refs: []
+
+  - name: blink_dur_mean
+    family: blink_loss
+    scope: common
+    formula: mean(gap_ms) over gaps with 75 <= gap_ms <= 500
+    unit: ms
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: 3 blink gaps
+    missing_value_handling: NaN if fewer than 3
+    rationale: Blink-like gap duration; with blink_rate_pm describes eyelid/data-loss behaviour.
+    refs: []
+
+  - name: long_loss_frac
+    family: data_quality
+    scope: common
+    formula: sum(gap_ms over gaps > 500) / total_task_time_ms
+    unit: proportion of task time
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: 1 gap-eligible task
+    missing_value_handling: NaN only if no task has >= 2 events
+    rationale: >-
+      Long track loss or looking off the media during tasks (attention lapses or quality). Also a
+      confound control. The all-gap fraction is excluded (exact sum of blink rate x duration and this).
+    refs: []
+
+  - name: pupil_median_mm
+    family: pupil
+    scope: common
+    formula: session_pupil_median
+    unit: mm
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right,
+                      start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: 10 fixations with non-NaN event_pupil
+    missing_value_handling: NaN if fewer than 10
+    rationale: >-
+      Absolute pupil level (age-related miosis, reduced on-task pupil in AD). Not recoverable from the
+      task-level pupil features, which are ratios to it.
+    refs: [Tokushige 2023, El Haj 2022]
+
+  - name: pupil_asym_mm
+    family: pupil
+    scope: common
+    formula: median over fixations with both pupil_L and pupil_R non-NaN of |pupil_L - pupil_R|
+    unit: mm
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right,
+                      start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: 10 such fixations
+    missing_value_handling: NaN if fewer than 10
+    rationale: Inter-eye pupil difference (anisocoria or measurement asymmetry); confound/quality control.
+    refs: []
+
+  - name: pupil_fix_change_mm
+    family: pupil
+    scope: common
+    formula: >-
+      For each fixation and each eye with both start and end samples valid: |end_pupil - start_pupil|;
+      average over the available eyes; value = median over fixations.
+    unit: mm
+    required_inputs: [event_type, start_pupil_left, end_pupil_left, start_pupil_right, end_pupil_right,
+                      start_validity_left, end_validity_left, start_validity_right, end_validity_right]
+    min_events: 10 fixations with at least one eye valid at both samples
+    missing_value_handling: NaN if fewer than 10
+    rationale: >-
+      Pupil fluctuation on the time scale of a single fixation (~250 ms); the only within-event pupil
+      dynamics available without raw samples. Pupil variability was a top feature in the KD+reading study.
+    refs: [Shah 2025]
+
+  - name: monocular_frac
+    family: data_quality
+    scope: common
+    formula: >-
+      share of eligible events (Fixation + Saccade, 6 tasks) with exactly one of pupil_left_valid, pupil_right_valid true.
+      Eligible = both flags non-NaN; events with a NaN flag are excluded from numerator and denominator.
+    unit: proportion
+    required_inputs: [pupil_left_valid, pupil_right_valid]
+    min_events: 1 event
+    missing_value_handling: NaN only if there are no eligible events (both flags non-NaN)
+    rationale: Tracking quality (one eye lost); confound control for every other feature.
+    refs: []
+
+  - name: oob_frac
+    family: data_quality
+    scope: common
+    formula: >-
+      share of eligible events (6 tasks) with xy_out_of_bounds true. Eligible = flag non-NaN; events with a NaN flag
+      are excluded from numerator and denominator.
+    unit: proportion
+    required_inputs: [xy_out_of_bounds]
+    min_events: 1 event
+    missing_value_handling: NaN only if there are no eligible events (flag non-NaN)
+    rationale: Gaze endpoints outside the media/screen; quality and off-stimulus looking.
+    refs: []
+
+  - name: view_dist_mm
+    family: posture
+    scope: common
+    formula: >-
+      Per event: mean of start_eye_pos_left_z_adcs_mm (if start_validity_left <= 1) and
+      start_eye_pos_right_z_adcs_mm (if start_validity_right <= 1); value = median over events (6 tasks).
+    unit: mm
+    required_inputs: [start_eye_pos_left_z_adcs_mm, start_eye_pos_right_z_adcs_mm, start_validity_left, start_validity_right]
+    min_events: 1 event with a valid eye
+    missing_value_handling: NaN if no valid event
+    rationale: Viewing distance scales px-to-deg conversion and pupil geometry; confound control.
+    refs: []
+
+  - name: view_dist_iqr_mm
+    family: posture
+    scope: common
+    formula: q75 - q25 of the per-event values used in view_dist_mm
+    unit: mm
+    required_inputs: [start_eye_pos_left_z_adcs_mm, start_eye_pos_right_z_adcs_mm, start_validity_left, start_validity_right]
+    min_events: 10 events with a valid eye
+    missing_value_handling: NaN if fewer than 10
+    rationale: Head movement toward/away from the screen (restlessness); confound control.
+    refs: []
+
+  - name: main_seq_slope
+    family: saccade_kinematics
+    scope: common
+    formula: OLS slope of duration_ms on amplitude_deg over Saccade rows (6 tasks) with 1 <= amplitude_deg <= 20
+    unit: ms/deg
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: 30 saccades in range
+    missing_value_handling: NaN if fewer than 30; NaN when amplitude_deg is not exported
+    rationale: >-
+      Duration-amplitude main sequence (brainstem saccade generator). The 1-20 deg range is the fit
+      domain of the standard linear main sequence, not an exclusion of extremes from any other feature.
+      Pooled over tasks because per-task fits are unstable.
+    refs: [Hannonen 2022, Li 2024]
+
+  - name: main_seq_intercept
+    family: saccade_kinematics
+    scope: common
+    formula: OLS intercept of the same fit as main_seq_slope
+    unit: ms
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: 30 saccades in range
+    missing_value_handling: NaN if fewer than 30; NaN when amplitude_deg is not exported
+    rationale: Duration at zero amplitude (rho -0.24 with slope).
+    refs: [Hannonen 2022]
+
+  - name: vel_large_median
+    family: saccade_kinematics
+    scope: common
+    formula: median of amplitude_deg / (duration_ms / 1000) over Saccade rows (6 tasks) with amplitude_deg >= 5
+    unit: deg/s
+    required_inputs: [event_type, amplitude_deg, duration_ms]
+    min_events: 10 such saccades
+    missing_value_handling: NaN if fewer than 10; NaN when amplitude_deg is not exported
+    rationale: >-
+      Mean velocity of large saccades (mostly return sweeps): the closest event-level proxy of peak
+      velocity, which is not computable. Large saccades are too few per task for a task feature.
+    refs: [Rizzo 2016]
+
+  - name: single_sample_sacc_frac
+    family: data_quality
+    scope: common
+    formula: share of Saccade rows (6 tasks) with duration_ms < 5 (one sample at ~300 Hz)
+    unit: proportion
+    required_inputs: [event_type, duration_ms]
+    min_events: 10 saccades
+    missing_value_handling: NaN if fewer than 10
+    rationale: Signal noise index (one-sample I-VT saccades); confound control.
+    refs: []
+
+  - name: fix_dur_lag1
+    family: fixation_dynamics
+    scope: common
+    formula: >-
+      Spearman rho between duration_ms(F_k) and duration_ms(F_{k+1}) over all consecutive fixation pairs
+      within each task, pooled over the 6 tasks (no pairs across tasks).
+    unit: rho
+    required_inputs: [event_type, duration_ms, start_ms]
+    min_events: 50 pairs
+    missing_value_handling: NaN if fewer than 50 pairs
+    rationale: >-
+      Serial dependence of processing time (spill-over of difficulty from one fixation to the next in
+      reading). Exploratory; no patient study found.
+    refs: [Rayner 1998]
+
+  - name: fix_amp_coupling
+    family: fixation_dynamics
+    scope: common
+    formula: >-
+      Spearman rho between saccadic_amplitude (fixation row, incoming saccade) and duration_ms over all
+      fixations except the first fixation of each task, rows with non-NaN saccadic_amplitude, 6 tasks pooled.
+    unit: rho
+    required_inputs: [event_type, saccadic_amplitude, duration_ms, start_ms]
+    min_events: 50 fixations
+    missing_value_handling: NaN if fewer than 50
+    rationale: >-
+      Coupling between saccade size and the following fixation's duration (preview/landing effects).
+      Exploratory; requires saccadic_amplitude on Fixation rows.
+    refs: [Rayner 1998]
+
+  - name: binoc_disp_mm
+    family: data_quality
+    scope: common
+    formula: >-
+      median over fixations (6 tasks) with start_validity_left <= 1 and start_validity_right <= 1 of
+      |start_gaze_point_left_x_adcs_mm - start_gaze_point_right_x_adcs_mm|
+    unit: mm
+    required_inputs: [event_type, start_gaze_point_left_x_adcs_mm, start_gaze_point_right_x_adcs_mm, start_validity_left, start_validity_right]
+    min_events: 10 fixations
+    missing_value_handling: NaN if fewer than 10
+    rationale: >-
+      Horizontal disagreement between the two eyes' gaze points (vergence plus per-eye calibration
+      error); confound control, values > 30 mm (9 sessions) signal poor calibration.
+    refs: []
+
+  # ---- user-requested deterministic sums (added after the design; see excluded list) ----
+  - name: total_duration_s
+    family: totals
+    scope: common
+    formula: sum over the 6 tasks of task_duration_s__<task>
+    unit: s
+    required_inputs: [task_duration_s__KD_demo, task_duration_s__KD_1, task_duration_s__KD_2, task_duration_s__KD_3, task_duration_s__lukeminen_harj, task_duration_s__lukeminen_1]
+    min_events: all 6 task values non-NaN
+    missing_value_handling: NaN if any of the 6 task values is NaN (NaN propagation; no partial sums)
+    note: user-requested; deterministic sum of task columns
+    refs: []
+
+  - name: total_fixation_count
+    family: totals
+    scope: common
+    formula: sum over the 6 tasks of fix_count__<task>
+    unit: count
+    required_inputs: [fix_count__KD_demo, fix_count__KD_1, fix_count__KD_2, fix_count__KD_3, fix_count__lukeminen_harj, fix_count__lukeminen_1]
+    min_events: all 6 task values non-NaN
+    missing_value_handling: NaN if any of the 6 task values is NaN (NaN propagation; no partial sums)
+    note: user-requested; deterministic sum of task columns
+    refs: []
+
+  # ---- new common features (99-family round) ----
+  - name: blink_rate_kd_vs_reading_diff
+    family: blink_loss
+    scope: common
+    formula: >-
+      Pool gaps over the 4 KD tasks; `rate_KD = count(blink-like gaps)/total KD minutes`. Pool gaps over the 2 reading tasks; `rate_read` likewise. `value = rate_KD - rate_read`. Require >=3 blink-like gaps in each group and positive total durations; NaN otherwise.
+    unit: "blinks/min"
+    required_inputs: [trial_id, start_ms, end_ms]
+    min_events: >-
+      at least 3 blink-like gaps in each of the KD and reading groups and positive durations
+    missing_value_handling: >-
+      NaN if fewer than 3 blink-like gaps in either group or if either pooled duration is not positive
+    rationale: >-
+      Task-dependent blink modulation between KD and reading. Task load differs between KD and reading; no direct AD/MCI contrast (D'Antonio 2021, doi:10.2174/1567205019666211227102706, PMID 34961444). Exploratory.
+    refs: ["D'Antonio 2021"]
+
+  - name: kd_card_movement_similarity
+    family: cross_task
+    scope: common
+    formula: >-
+      Operation order is frozen. For each unordered pair of the four KD tasks: 1. Build the eligible fixation sequence from rows with finite `fix_x_mcs`, `fix_y_mcs`, finite positive `media_w/media_h`, and finite `start_ms`; sort by `start_ms`, `end_ms`, then original row index (equal timestamps resolved by this stable order). Require >=10 eligible fixations per card. 2. Set `N = min(m_a,m_b)` from the eligible fixation counts. 3. For each card separately, build the source cumulative Euclidean arc-length knots. Collapse duplicate source arc-length knots (consecutive zero-length increments; keep the first occurrence) **before** interpolation. Reject the card/pair if fewer than 2 unique source knots remain. 4. Interpolate both collapsed source paths to `N` equally spaced points along their total path length, and align points by index. 5. For direction, use the **joint** nonzero-vector mask at matching aligned positions `i=1..N-1`: both cards' vectors at that position must have finite non-zero norm; if fewer than 1 joint vector survives, the direction component is invalid and the pair is invalid. `direction = (mean_i clip(cos(theta^a_i-theta^b_i), -1, 1) + 1)/2` in `[0,1]`; `length = 1 - |L_a-L_b|/max(L_a,L_b)` using the full interpolated path lengths. 6. A pair is valid only if both components are finite; `pair_similarity = mean(direction, length)`. `value = mean(pair_similarity)` over the six unordered pairs; **any invalid pair makes the session value NaN** (no partial average). Position and shape components are deliberately excluded because KD_demo has 5 rows while KD_1/2/3 have 8; report a KD_1/KD_2/KD_3-only sensitivity. This is a custom movement-similarity score.
+    unit: "similarity in [0,1]"
+    required_inputs: [trial_id, event_type, fix_x_mcs, fix_y_mcs, start_ms, start_media_width, start_media_height]
+    min_events: >-
+      at least 10 eligible fixations per KD card and all six card pairs valid
+    missing_value_handling: >-
+      NaN if any card has fewer than 10 eligible fixations or any of the six card pairs is invalid
+    rationale: >-
+      Similarity of movement direction and path length between paired KD cards (direction/length only). Scanpath-comparison methods establish direction/length similarity as movement descriptors (Dewhurst 2012, doi:10.3758/s13428-012-0212-2, PMID 22648695; Cristino 2010, doi:10.3758/BRM.42.3.692, PMID 20805591; Le Meur 2013, doi:10.3758/s13428-012-0226-9, PMID 22773434). No AD/MCI report; this is a methods-only exploratory consistency measure, not independent evidence.
+    refs: ["Dewhurst 2012", "Cristino 2010", "Le Meur 2013"]
+
+# ---------------------------------------------------------------------------
+# Excluded candidates (summary; total_duration_s / total_fixation_count were re-added at user request; details and numbers in feature_design.md)
+# ---------------------------------------------------------------------------
+excluded:
+  - {name: fix_rate, reason: exact transform fix_count / task_duration_s}
+  - {name: fix_time_frac, reason: exact transform fix_count * fix_dur_mean / task_duration_s}
+  - {name: fix_dur_median, reason: "Spearman 0.97 with fix_dur_mean (lukeminen_1); same construct"}
+  - {name: fix_dur_sd, reason: "scale-dependent on mean (rho 0.67-0.77); fix_dur_cv kept"}
+  - {name: fix_dur_p90, reason: "rho 0.90-0.95 with fix_long_prop; same tail construct"}
+  - {name: isi_mean / isi_median, reason: "inter-saccadic interval between event rows = fixation duration plus gaps minus I-VT saccade fragmentation; definition duplicates fix_dur_mean"}
+  - {name: sacc_amp_median, reason: "median of the same Saccade-row amplitude_deg used by sacc_amp_mean (rho 0.86-0.88); NOTE the legacy BEGAD_Working saccade_amplitude_median (fixation-attached incoming amplitude) is added as a separate family at user request, so this exclusion concerns only a second median of saccade-row amplitude_deg"}
+  - {name: sacc_amp_sd, reason: "dominated by return-sweep count and mean amplitude (rho up to 0.81)"}
+  - {name: sacc_vel_median, reason: "duplicate of sacc_vel_mean definition"}
+  - {name: interfix_amp_mean, reason: "second definition of saccade amplitude (fixation-row saccadic_amplitude)"}
+  - {name: sacc_count / sacc_per_fix, reason: "the raw count is now the added saccade_count family (legacy parity); sacc_per_fix mixes multistep saccades with fixations dropped in preprocessing and overlaps sacc_small_prop (rho 0.74-0.83)"}
+  - {name: skip_prop, reason: "rho 0.93 with prog_amp_px (lukeminen_1)"}
+  - {name: offtext_prop, reason: "0 in 98% (KD_demo), 64-65% (KD_1, KD_2) of sessions: off-media fixations were dropped in preprocessing, so the construct is not observable"}
+  - {name: lines_visited_frac, reason: "ceiling: <= 3 distinct values in KD_demo and KD_1"}
+  - {name: onset_latency_ms, reason: "NaN in 15.8-25.1% of sessions for KD_1/2/3 and lukeminen_1; stimulus onset not in gaze data"}
+  - {name: pupil_abs (per task), reason: "rho 0.96-0.99 across tasks and with pupil_median_mm"}
+  - {name: pupil_rel_mean, reason: "rho 0.90-0.96 with pupil_rel (median version kept)"}
+  - {name: fix_exg_mu / sigma / tau, reason: "ex-Gaussian fit degenerate (sigma < 1 ms in 11 sessions) because I-VT truncates fixations at 60 ms; truncated MLE also unstable"}
+  - {name: gap_frac_all, reason: "exact sum of blink gap time and long-loss time"}
+  - {name: total_duration_s / total_fix_count / KD total time / card-3-minus-card-1, reason: "deterministic functions of task features (sums/differences); compute downstream if needed. NOTE: total_duration_s and total_fixation_count were later added as common features at user request; KD total time and card contrasts remain excluded"}
+
+# ---------------------------------------------------------------------------
+# Group-comparison statistics (user-approved; implemented in compare.py)
+# ---------------------------------------------------------------------------
+stats:
+  analyses:
+    primary: {visit_filter: null, suffix: ""}                    # all 203 sessions
+    baseline_only: {visit_filter: baseline, suffix: _baseline_only}
+  contrasts:   # signed effect = comparison - reference (second group minus first)
+    - {label: CN_vs_MCI_AD, reference: [CN], comparison: [MCI, AD]}   # (MCI+AD) - CN
+    - {label: MCI_vs_AD, reference: [MCI], comparison: [AD]}          # AD - MCI
+    - {label: CN_vs_MCI, reference: [CN], comparison: [MCI]}          # MCI - CN
+  min_n_per_group: 10          # fewer non-NaN values in either group -> testable=False (p, g NaN)
+  constant_feature: >-
+    pooled non-NaN values all identical -> Mann-Whitney p undefined -> testable=False. If both groups meet
+    min_n but within-group variance is zero (e.g. 10 zeros vs 10 ones), p and rank-biserial are ALWAYS
+    computed, the feature stays testable (in the BH family and in k), but g is NaN with g_defined=False
+    (pooled var <= 1e-12 * pooled mean^2). Selection requires a defined g.
+  test: scipy.stats.mannwhitneyu, two-sided, method=auto
+  effect_size: Hedges g (pooled SD ddof=1, J = 1 - 3/(4(n1+n2)-9)); rank-biserial r = 2*U_comparison/(n1*n2) - 1 (supplement)
+  multiple_testing: Benjamini-Hochberg across all testable features within a contrast (untestable features are excluded from the family of tests)
+  selection:
+    # Named rules. Task-family rule with k testable task columns: A = at least ceil(A.sixths*k/6) tasks with
+    # |g|>g_min & p<A.p, OR B = at least ceil(B.sixths*k/6) tasks with |g|>g_min & p<B.p.
+    # k=1 -> common rule on that column; k=0 -> not selected. Common feature: |g|>g_min & p<p_common.
+    # Selection uses raw p, not p_bh; p and g are never averaged across tasks; a selected family lists all 6 columns.
+    default_rule: original
+    rules:
+      original:
+        g_min: 0.2
+        p_common: 0.1
+        A: {sixths: 4, p: 0.1}
+        B: {sixths: 2, p: 0.05}
+      L3_relaxed_exploratory:        # user decision; applied to MCI_vs_AD ONLY (per-contrast override below)
+        g_min: 0.2
+        p_common: 0.2
+        A: {sixths: 3, p: 0.2}
+        B: {sixths: 2, p: 0.1}
+    contrast_rule_override:
+      MCI_vs_AD: L3_relaxed_exploratory
+    # The selected_features_<contrast><suffix>.csv of an overridden contrast uses the override;
+    # selected_features_<contrast>_original_rule<suffix>.csv is also written with the original rule.
+    # Columns n_tasks_p10 / n_tasks_p05 always count tasks with |g|>g_min & p<0.1 / p<0.05 (rule independent);
+    # n_tasks_A / n_tasks_B and need_A / need_B refer to the active rule.

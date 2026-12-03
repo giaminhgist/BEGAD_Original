@@ -1,5 +1,6 @@
-# Project config: dataset builder (src/begad_original/build_dataset.py) and
-# preprocessing (src/preprocessed/preprocess.py, see [preprocess] at the end).
+# Project config: dataset builder (src/begad_original/build_dataset.py),
+# preprocessing (src/preprocessed/preprocess.py, see [preprocess] at the end) and
+# feature extraction (src/features/features.py, see [features] at the end).
 # All relative paths are relative to this file's directory.
 
 [paths]
@@ -240,3 +241,13 @@ names = ["Instruction Element", "KD_demo_highres.png", "Instruction Element 2",
 [preprocess.groups]
 # Original-format Group codes -> diagnosis, used only by crosscheck_original.csv.
 code_to_group = { "0" = "CN", "1" = "MCI", "2" = "AD" }
+
+# ---------------------------------------------------------------------------
+# Feature extraction (src/features/features.py).
+# Paths are relative to this file's directory.
+
+[features.paths]
+events_dir       = "datasets/preprocessed_dataset/file"
+participants_csv = "datasets/preprocessed_dataset/participants.csv"
+spec             = "src/features/features.yaml"
+out_dir          = "datasets/features"

@@ -1,6 +1,6 @@
-# BEGAD_Original: Tobii Studio → `datasets/BEGAD_Dataset/` → `datasets/preprocessed_dataset/`
+# BEGAD_Original: Tobii Studio → `datasets/BEGAD_Dataset/` → `datasets/preprocessed_dataset/` → `datasets/features/`
 
-Bộ code gồm hai bước. **Builder** đọc một project **Tobii Studio 3.x** (database, TSV export, audio) cùng các bảng thông tin người tham gia và ghi dataset đã chuẩn hoá vào `datasets/BEGAD_Dataset/`:
+Bộ code gồm ba bước. **Builder** đọc một project **Tobii Studio 3.x** (database, TSV export, audio) cùng các bảng thông tin người tham gia và ghi dataset đã chuẩn hoá vào `datasets/BEGAD_Dataset/`:
 
 - `participants.csv` chứa nhãn nhóm, tuổi, giới tính và điểm nhận thức.
 - `gaze_dataset/` chứa dữ liệu fixation/saccade, mỗi event là một dòng.
@@ -8,15 +8,18 @@ Bộ code gồm hai bước. **Builder** đọc một project **Tobii Studio 3.x
 
 **Preprocessor** đọc event gaze từ `datasets/BEGAD_Dataset/`, lọc event lỗi và ghi kết quả vào `datasets/preprocessed_dataset/`.
 
+**Feature extractor** đọc event đã tiền xử lý và tính 970 đặc trưng gaze (177 họ đặc trưng theo task + 21 đặc trưng chung), ghi vào `datasets/features/`.
+
 Các file chính:
 
 | File | Vai trò |
 |---|---|
 | `src/begad_original/build_dataset.py` | Builder: thư viện và CLI. Không chứa giá trị riêng của dataset nào. |
-| `config.toml` | Mọi giá trị riêng của cả hai bước: builder ở các bảng đầu, preprocessor ở bảng `[preprocess]`. |
+| `config.toml` | Mọi giá trị riêng của cả ba bước: builder ở các bảng đầu, preprocessor ở `[preprocess]`, feature extractor ở `[features]`. |
 | `src/preprocessed/preprocess.py` | Preprocessor: lọc event gaze, gắn nhãn task/trial, ghi QC. |
+| `src/features/features.py`, `src/features/features.yaml` | Feature extractor: code tính đặc trưng và catalogue (định nghĩa, công thức, đơn vị, input). |
 
-Cả hai bước dùng chung một `config.toml`. Hướng dẫn chi tiết ở **[docs/config_guide.md](docs/config_guide.md)** (Phần A: builder, Phần B: `[preprocess]`).
+Cả ba bước dùng chung một `config.toml`. Hướng dẫn chi tiết ở **[docs/config_guide.md](docs/config_guide.md)** (Phần A: builder, Phần B: `[preprocess]`, Phần C: `[features]`); danh mục đặc trưng đầy đủ ở **[docs/features.md](docs/features.md)**.
 
 ---
 
@@ -218,3 +221,15 @@ Dữ liệu từ Tobii Pro Lab hoặc thiết bị khác sẽ cần viết lại
 - **`cdr_sob`:** lấy từ COGDATA_20260930. Giá trị khác `SOB` của BEGAD_ETRA25 ở 63/193 phiên.
 - **`PupilBaseline`:** không có trong dataset, vì không tái tạo được công thức của bộ tham chiếu.
 - **Kiểm chứng:** kết quả kiểm tra đầy đủ nằm ở `docs/build_validation.md`.
+
+## 8. Trích xuất features
+
+Feature extractor đọc `datasets/preprocessed_dataset/file/<session_id>.csv` và `participants.csv`, tính 970 đặc trưng cho 6 task (`KD_demo`, `KD_1`, `KD_2`, `KD_3`, `lukeminen_harj`, `lukeminen_1`) rồi ghi ra `datasets/features/`. Cấu hình nằm trong `[features]` của `config.toml`; code và catalogue ở `src/features/`.
+
+```bash
+uv run python src/features/features.py --config config.toml              # chạy đầy đủ (203 phiên)
+uv run python src/features/features.py --sessions BEG-101 --out /tmp/features_subset
+uv run pytest src/features/tests -q
+```
+
+Output: `participant_features.csv` (203 × 976: 6 cột metadata + 970 đặc trưng), `feature_dictionary.csv` (970 dòng: tên, họ, công thức, đơn vị, input, min events) và `features_run_report.md` (thống kê lần chạy, NaN/inf, hash). Định nghĩa, cách tính, đơn vị và input của từng đặc trưng ở **[docs/features.md](docs/features.md)**.

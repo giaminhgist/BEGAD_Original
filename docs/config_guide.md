@@ -6,14 +6,15 @@ Repo dùng **một file config chung**: `config.toml` ở gốc project.
 |---|---|---|
 | Phần A: các bảng cấp cao nhất (`[paths]`, `[ids]`, `[gaze]`, …) | `src/begad_original/build_dataset.py` | Dựng `datasets/BEGAD_Dataset/` từ dữ liệu Tobii Studio thô |
 | Phần B: bảng `[preprocess]` | `src/preprocessed/preprocess.py` | Lọc event gaze thành `datasets/preprocessed_dataset/` |
+| Phần C: bảng `[features]` | `src/features/features.py` | Tính đặc trưng gaze thành `datasets/features/` |
 
-Mọi đường dẫn tương đối trong cả hai phần đều được tính từ **thư mục chứa `config.toml`**. Hai bước độc lập: builder tạo input cho preprocessor, nhưng preprocessor chỉ đọc dữ liệu đã có trong `datasets/BEGAD_Dataset/` và `datasets/original_dataset/`.
+Mọi đường dẫn tương đối trong cả ba phần đều được tính từ **thư mục chứa `config.toml`**. Ba bước độc lập: builder tạo input cho preprocessor, preprocessor tạo input cho feature extractor; mỗi bước chỉ đọc dữ liệu đã có trong `datasets/`.
 
 ## Cấu trúc project hiện tại
 
 ```
 BEGAD_Original/
-├── config.toml                     # config chung: Phần A + [preprocess]
+├── config.toml                     # config chung: Phần A + [preprocess] + [features]
 ├── datasets/
 │   ├── BEGAD_Dataset/              # builder tạo ra
 │   ├── original_dataset/           # chỉ đọc: tham chiếu + bảng người tham gia
@@ -21,15 +22,19 @@ BEGAD_Original/
 │   │   ├── participants_20250305.csv
 │   │   ├── BEGAD_longitudinal_pairs.xlsx
 │   │   └── COGDATA_20260930.csv
-│   └── preprocessed_dataset/       # preprocessor tạo ra
+│   ├── preprocessed_dataset/       # preprocessor tạo ra
+│   └── features/                   # feature extractor tạo ra
 ├── BEGAD_Raw/                      # project Tobii Studio gốc (chỉ đọc)
 └── src/
     ├── begad_original/build_dataset.py
-    └── preprocessed/preprocess.py
+    ├── preprocessed/preprocess.py
+    └── features/
+        ├── features.py
+        └── features.yaml
 ```
 
 - `BEGAD_Raw/` nằm trong `.gitignore` và **không được commit** (dữ liệu thô). `datasets/original_dataset/` được commit cùng repo (bộ tham chiếu + bảng người tham gia).
-- `datasets/BEGAD_Dataset/` là output của builder; `datasets/preprocessed_dataset/` là output của preprocessor.
+- `datasets/BEGAD_Dataset/` là output của builder; `datasets/preprocessed_dataset/` là output của preprocessor; `datasets/features/` là output của feature extractor.
 - Thư mục `BEGAD_Participant/` cũ đã bị bỏ; ba file participants/pairs/COGDATA hiện nằm trong `datasets/original_dataset/`.
 
 ---
@@ -619,3 +624,70 @@ Output:
 - [ ] Đã chạy `--sessions` trên vài phiên ra `/tmp`, mở file event ra xem.
 - [ ] Chạy đầy đủ, kiểm tra `qc_summary.csv`, `dropped_events.csv`, `excluded_sessions.csv`.
 - [ ] Nếu có bộ tham chiếu: mọi dòng trong `crosscheck_original.csv` có `counts_match = True`.
+
+---
+
+# Phần C — `[features]` trong `config.toml`: trích xuất đặc trưng gaze
+
+## C.1. Vị trí trong pipeline
+
+```
+datasets/preprocessed_dataset/file/<session_id>.csv
+        + datasets/preprocessed_dataset/participants.csv
+        ↓  src/features/features.py
+datasets/features/participant_features.csv, feature_dictionary.csv, features_run_report.md
+```
+
+Bước này chỉ đọc dữ liệu đã có trong `datasets/`; không đọc `BEGAD_Raw/` và không phụ thuộc BEGAD_v1. Danh mục 970 đặc trưng (định nghĩa, công thức, đơn vị, input) nằm trong `src/features/features.yaml` và được mô tả chi tiết ở **[docs/features.md](features.md)**.
+
+## C.2. `[features.paths]`
+
+| Key | Giá trị hiện tại | Ý nghĩa |
+|---|---|---|
+| `events_dir` | `datasets/preprocessed_dataset/file` | Thư mục chứa `<session_id>.csv` (một dòng/event). Mỗi phiên trong `participants_csv` phải có file tương ứng. |
+| `participants_csv` | `datasets/preprocessed_dataset/participants.csv` | Chỉ đọc 6 cột metadata: `session_id`, `subject_id`, `visit`, `group`, `group_code`, `used_in_analysis`. |
+| `spec` | `src/features/features.yaml` | Catalogue: 177 họ đặc trưng theo task + 21 đặc trưng chung, hình học kích thích, ngưỡng chuyển tiếp. |
+| `out_dir` | `datasets/features` | Thư mục output mặc định. |
+
+Đường dẫn tương đối được tính từ thư mục chứa `config.toml`. Nếu thiếu một key, chương trình dừng với `ERROR: config [features.paths] is missing ...`.
+
+## C.3. Chạy
+
+```bash
+uv run python src/features/features.py --config config.toml                 # đầy đủ
+uv run python src/features/features.py --sessions BEG-101 --out /tmp/feat_subset
+uv run pytest src/features/tests -q
+```
+
+- `--config` mặc định là `config.toml` ở gốc project (tính theo vị trí script).
+- `--sessions` chạy một tập con. Bắt buộc phải có `--out`, và `--out` không được trỏ vào `out_dir` mặc định (tránh ghi đè output đầy đủ).
+- `--out` có thể dùng cho cả lần chạy đầy đủ để ghi ra thư mục khác.
+- Danh sách phiên con giữ thứ tự trong `participants.csv`, không theo thứ tự gõ trên dòng lệnh.
+- Phiên không có trong `participants.csv`, thiếu file event, hoặc thiếu cột event bắt buộc sẽ dừng với `ERROR:` và exit code 2; không ghi output dở dang.
+
+## C.4. Output và điều kiện kiểm tra
+
+| File | Nội dung |
+|---|---|
+| `participant_features.csv` | 203 × 976: 6 cột metadata + 970 đặc trưng, theo thứ tự YAML. `group_code` là số nguyên. |
+| `feature_dictionary.csv` | 970 dòng × 9 cột: `name, family, scope, task, formula, unit, required_inputs, min_events, missing_value_handling`. |
+| `features_run_report.md` | Thời điểm chạy, hash của config/spec/script, đường dẫn input, số dòng/cột, số cột theo task, thống kê NaN, số giá trị inf, top cột nhiều NaN. |
+
+Điều kiện sau một lần chạy:
+
+1. `participant_features.csv` có đúng 976 cột; 970 cột đặc trưng trùng khớp `feature_dictionary.csv`.
+2. Không có cột đặc trưng toàn NaN; không có giá trị vô cực (writer từ chối ghi nếu có inf).
+3. Số dòng bằng số dòng của `participants.csv` (203 ở lần chạy đầy đủ).
+4. Chạy lại cùng config và cùng input cho ra hai file CSV giống hệt nhau (báo cáo có timestamp nên chỉ dùng để đối chiếu nội dung).
+5. Metadata (`group`, `group_code`, `mmse`, …) chỉ được ghép sau khi tính đặc trưng; `read_events` chỉ đọc 32 cột event, và `compute_session_features` từ chối mọi cột ngoài danh sách này.
+
+## C.5. Checklist khi đổi sang dataset mới
+
+- [ ] `[features.paths] events_dir` trỏ đúng thư mục `file/` của bộ preprocessed mới.
+- [ ] `participants_csv` có đủ 6 cột metadata và `group_code` chuyển được sang số nguyên.
+- [ ] Mọi `session_id` trong `participants.csv` có file `<session_id>.csv` trong `events_dir`.
+- [ ] Mọi file event có đủ 32 cột trong `EVENT_COLUMNS` (xem docs/features.md mục 2.1).
+- [ ] `spec` trỏ đúng catalogue; `n_columns_total` trong YAML khớp số cột sinh ra (970).
+- [ ] Nếu dùng task mới hoặc kích thích mới: cập nhật `globals.input.tasks` và `globals.stimulus_geometry` trong YAML, cùng danh sách task trong `src/features/features.py` nếu có hard-code.
+- [ ] Chạy `--sessions` trên vài phiên ra `/tmp`, kiểm tra số cột, NaN và báo cáo.
+- [ ] Chạy đầy đủ, kiểm tra `features_run_report.md` và `feature_dictionary.csv`.
