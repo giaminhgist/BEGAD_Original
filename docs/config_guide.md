@@ -8,15 +8,14 @@ Repo dùng **một file config chung**: `config.toml` ở gốc project.
 | Phần B: bảng `[preprocess]` | `src/preprocessed/preprocess.py` | Lọc event gaze thành `datasets/preprocessed_dataset/` |
 | Phần C: bảng `[features]` | `src/features/features.py` | Tính đặc trưng gaze thành `datasets/features/` |
 | Phần D: bảng `[roi]` | `src/ROI/roi.py` | Tách ROI (chữ số, từ, dòng) trên ảnh kích thích thành `datasets/ROI/` |
-| Phần E: bảng `[roi_features]` | `src/ROI_Features/roi_features.py` | Tính 198 đặc trưng cho mỗi phiên × ROI thành `datasets/ROI_Features/` |
 
-Mọi đường dẫn tương đối trong cả năm phần đều được tính từ **thư mục chứa `config.toml`**. Ba bước độc lập: builder tạo input cho preprocessor, preprocessor tạo input cho feature extractor; mỗi bước chỉ đọc dữ liệu đã có trong `datasets/`. Bước ROI chỉ cần ảnh kích thích do builder tạo (`datasets/BEGAD_Dataset/stimuli/`), không phụ thuộc preprocessor hay feature extractor. Bước ROI features cần output của preprocessor và của bước ROI; nó đọc catalogue `src/features/features.yaml` nhưng dùng bản hàm riêng `src/ROI_Features/roi_feature_funcs.py`, không sửa gì trong `src/features/`.
+Mọi đường dẫn tương đối trong cả bốn phần đều được tính từ **thư mục chứa `config.toml`**. Ba bước độc lập: builder tạo input cho preprocessor, preprocessor tạo input cho feature extractor; mỗi bước chỉ đọc dữ liệu đã có trong `datasets/`. Bước ROI chỉ cần ảnh kích thích do builder tạo (`datasets/BEGAD_Dataset/stimuli/`), không phụ thuộc preprocessor hay feature extractor.
 
 ## Cấu trúc project hiện tại
 
 ```
 BEGAD_Original/
-├── config.toml                     # config chung: Phần A + [preprocess] + [features] + [roi] + [roi_features]
+├── config.toml                     # config chung: Phần A + [preprocess] + [features] + [roi]
 ├── datasets/
 │   ├── BEGAD_Dataset/              # builder tạo ra
 │   ├── original_dataset/           # chỉ đọc: tham chiếu + bảng người tham gia
@@ -26,8 +25,7 @@ BEGAD_Original/
 │   │   └── COGDATA_20260930.csv
 │   ├── preprocessed_dataset/       # preprocessor tạo ra
 │   ├── features/                   # feature extractor tạo ra
-│   ├── ROI/                        # ROI segmentation tạo ra (mô tả: docs/ROI.md)
-│   └── ROI_Features/               # ROI features tạo ra (mô tả: docs/ROI_Features/roi_features.md)
+│   └── ROI/                        # ROI segmentation tạo ra (mô tả: docs/ROI.md)
 ├── BEGAD_Raw/                      # project Tobii Studio gốc (chỉ đọc)
 └── src/
     ├── begad_original/build_dataset.py
@@ -35,13 +33,9 @@ BEGAD_Original/
     ├── features/
     │   ├── features.py
     │   └── features.yaml
-    ├── ROI/
-    │   ├── roi.py
-    │   └── roi.yaml
-    └── ROI_Features/
-        ├── roi_features.py
-        ├── roi_feature_funcs.py
-        └── roi_features.yaml
+    └── ROI/
+        ├── roi.py
+        └── roi.yaml
 ```
 
 - `BEGAD_Raw/` nằm trong `.gitignore` và **không được commit** (dữ liệu thô). `datasets/original_dataset/` được commit cùng repo (bộ tham chiếu + bảng người tham gia).
@@ -741,50 +735,3 @@ uv run pytest src/ROI/tests -q
 - [ ] Mỗi ảnh được gán đúng phương pháp. Thẻ có đường chéo/mũi tên dùng `kd_demo`.
 - [ ] Chạy rồi mở `overlays/` để kiểm tra bằng mắt. Nếu chữ số bị tách đôi hoặc gộp hàng, chỉnh `kd.row_gap`, `kd.min_height`; nếu từ bị gộp/tách sai, chỉnh `text.word_gap`.
 - [ ] Cập nhật số chữ số/số từ mong đợi trong `src/ROI/tests/test_roi.py`.
-
----
-
-# Phần E — `[roi_features]` trong `config.toml`: 198 đặc trưng theo ROI
-
-## E.1. Vị trí trong pipeline
-
-```
-datasets/preprocessed_dataset/file/<session_id>.csv + participants.csv
-datasets/ROI/rois.csv
-src/features/features.yaml                    (catalogue, chỉ đọc)
-        ↓  src/ROI_Features/roi_features.py  (hàm: roi_feature_funcs.py; quy tắc: roi_features.yaml)
-datasets/ROI_Features/<ảnh>.csv, roi_feature_dictionary.csv, roi_features_run_report.md
-```
-
-Chạy sau preprocessor và sau `src/ROI/roi.py`. Bước này không cần `datasets/features/`; file đó chỉ được test dùng để so sánh. Phương pháp, quy tắc gán event và cách đọc kết quả: **[docs/ROI_Features/roi_features.md](ROI_Features/roi_features.md)**.
-
-## E.2. `[roi_features.paths]`
-
-| Key | Giá trị hiện tại | Ý nghĩa |
-|---|---|---|
-| `events_dir` | `datasets/preprocessed_dataset/file` | `<session_id>.csv`; chỉ đọc 32 cột event (`features.EVENT_COLUMNS`). |
-| `participants_csv` | `datasets/preprocessed_dataset/participants.csv` | Danh sách phiên và 6 cột metadata. |
-| `rois_csv` | `datasets/ROI/rois.csv` | Hộp ROI (output Phần D). |
-| `features_spec` | `src/features/features.yaml` | Catalogue 177 họ task + 21 đặc trưng chung (chỉ đọc). Code dừng nếu không đủ 198 tên duy nhất. |
-| `spec` | `src/ROI_Features/roi_features.yaml` | Ảnh → task, cấp ROI, loại hộp, cách gán saccade, quy tắc khoảng trống, trần ngưỡng số event (`min_events_cap`, hiện là 2), `apply_all_families`, định dạng số. |
-| `out_dir` | `datasets/ROI_Features` | Thư mục output mặc định. |
-
-Thiếu key thì chương trình dừng với `ERROR: config [roi_features.paths] is missing ...` (exit code 2). Một số lỗi khác cũng dừng với `ERROR:` và không ghi output: phiên không có trong `participants.csv`, thiếu file event, ảnh trong `rois.csv` không có task trong `roi_features.yaml`, giá trị không hợp lệ trong `roi_features.yaml`, hoặc có giá trị vô cực.
-
-## E.3. Chạy
-
-```bash
-uv run python src/ROI_Features/roi_features.py --config config.toml
-uv run python src/ROI_Features/roi_features.py --sessions BEG-101 --out /tmp/roi_feat --workers 1
-uv run pytest src/ROI_Features/tests -q
-```
-
-`--sessions` bắt buộc phải có `--out` khác `out_dir`. `--workers` mặc định bằng số CPU.
-
-## E.4. Checklist khi đổi dataset
-
-- [ ] Đã chạy preprocessor và `src/ROI/roi.py` cho dataset mới.
-- [ ] `stimulus_to_task` trong `roi_features.yaml` phủ mọi `stimulus` của `rois.csv`, và task id trùng `trial_id` của file event và `globals.input.tasks` trong `features.yaml`.
-- [ ] `stimulus_geometry` trong `features.yaml` đúng cho ảnh mới (các hàm dùng nó cả ở mức ROI).
-- [ ] Nếu sửa hàm trong `src/features/features.py`, sửa tương ứng trong `src/ROI_Features/roi_feature_funcs.py` (bản sao, không tự cập nhật). Test `test_whole_task_roi_equals_task_features` sẽ báo lệch.
-- [ ] Đọc `roi_features_run_report.md`: tỉ lệ ROI được ghé, và các đặc trưng hầu như toàn NaN.
