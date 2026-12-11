@@ -1,6 +1,7 @@
 # Project config: dataset builder (src/begad_original/build_dataset.py),
-# preprocessing (src/preprocessed/preprocess.py, see [preprocess] at the end) and
-# feature extraction (src/features/features.py, see [features] at the end).
+# preprocessing (src/preprocessed/preprocess.py, see [preprocess]), feature extraction
+# (src/features/features.py, see [features]), ROI segmentation (src/ROI/roi.py, see [roi]) and ROI features
+# (src/ROI_Features/roi_features.py, see [roi_features] at the end).
 # All relative paths are relative to this file's directory.
 
 [paths]
@@ -251,3 +252,24 @@ events_dir       = "datasets/preprocessed_dataset/file"
 participants_csv = "datasets/preprocessed_dataset/participants.csv"
 spec             = "src/features/features.yaml"
 out_dir          = "datasets/features"
+
+# ---------------------------------------------------------------------------
+# ROI segmentation (src/ROI/roi.py). Segmentation parameters live in the spec YAML.
+# Paths are relative to this file's directory.
+
+[roi.paths]
+stimuli_dir = "datasets/BEGAD_Dataset/stimuli"   # stimulus PNGs + stimuli.csv (size check)
+spec        = "src/ROI/roi.yaml"
+out_dir     = "datasets/ROI"
+
+# ---------------------------------------------------------------------------
+# ROI features (src/ROI_Features/roi_features.py): the 198 features of src/features/features.yaml per
+# session x ROI. Assignment rules live in the spec YAML. Paths are relative to this file's directory.
+
+[roi_features.paths]
+events_dir       = "datasets/preprocessed_dataset/file"
+participants_csv = "datasets/preprocessed_dataset/participants.csv"
+rois_csv         = "datasets/ROI/rois.csv"
+features_spec    = "src/features/features.yaml"   # catalogue only (read): 177 task families + 21 common
+spec             = "src/ROI_Features/roi_features.yaml"
+out_dir          = "datasets/ROI_Features"

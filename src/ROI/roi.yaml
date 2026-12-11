@@ -1,0 +1,48 @@
+# ROI segmentation parameters (src/ROI/roi.py).
+# Values reproduce the ROI definitions of BEGAD_Working_v2 (src/ROI/segment.py) exactly.
+# Coordinates are PNG pixels, origin top-left, x to the right, y down, end-exclusive (x1, y1).
+# PNG px == Tobii MCS px (media coordinate system) because PNG size == MediaWidth/MediaHeight.
+
+# Stimulus file -> segmentation method.
+#   kd       : King-Devick card, digits in rows joined by horizontal connector lines
+#   kd_demo  : King-Devick demo card, digits joined by zig-zag diagonals with arrows
+#   text     : reading text, one ROI per word plus one per line
+stimuli:
+  KD_demo_highres.png: kd_demo
+  KD_1_highres.png: kd
+  KD_2_highres.png: kd
+  KD_3_highres.png: kd
+  lukeminen_harj.png: text
+  lukeminen_1.png: text
+
+# Binarisation (all methods): grayscale, Otsu threshold, ink = white.
+
+kd:
+  line_open_kernel: [30, 1]      # (width, height) of the horizontal opening that keeps connector lines
+  line_dilate_kernel: [1, 3]     # (width, height) dilation of the connector mask (anti-aliased edges)
+  close_kernel: [1, 3]           # (width, height) closing of the digit mask (rejoins split strokes)
+  min_area: 8                    # connected components with fewer pixels are dropped
+  min_height: 15                 # components lower than this are dropped (arrow heads in the demo)
+  row_gap: 15                    # new row when centre y is > this many px below the current row mean
+  connectivity: 8
+
+kd_demo:                         # extra step before component detection; kd values apply otherwise
+  hough_rho: 1
+  hough_theta_div: 720           # theta resolution = pi / hough_theta_div
+  hough_threshold: 60
+  hough_min_line_length: 100
+  hough_max_line_gap: 5
+  erase_thickness: 5             # thickness of the drawn mask over each Hough line
+
+text:
+  line_smooth_width: 25          # horizontal dilation width before the row projection
+  line_ink_frac: 0.02            # a row is ink when > this fraction of the image width is ink
+  line_merge_gap: 4              # ink runs closer than this (px) are one line (accents, descenders)
+  line_min_height_frac: 0.5      # runs lower than this x median run height are dropped
+  word_gap: 5                    # column gap >= this (px) separates words; letter gaps are 1-4 px
+
+padding:
+  # Half-gap rule: each item gets its line band, extended to the midpoint of the gap to the neighbouring
+  # band; horizontally the boundary is the midpoint to the neighbour on the same line. Outer edges pad by
+  # the inner half gap. Single-item lines use half the median in-line gap, or this value if none exists.
+  default_half_gap: 5.0
